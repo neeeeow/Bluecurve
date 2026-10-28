@@ -68,9 +68,6 @@ private:
 		}
 	};
 
-	QCache<long, BluecurveColorData> m_dataCache;
-	static const qreal shadeFactors[8];
-
 	BluecurveColorData *realizeData (const QPalette &palette) const;
 	const BluecurveColorData *lookupData (const QPalette &palette) const;
 
@@ -102,6 +99,9 @@ private:
 						  int y, bool last);
 
 	static void arrow_draw_vline(QPainter *p, int y1, int y2,
-						  int x, bool last);
+								 int x, bool last);
+
+	QCache<long, BluecurveColorData> m_dataCache;
+	static const qreal shadeFactors[8];
 	
 };
