@@ -43,30 +43,7 @@ if (COMPILE_GTK2_ENGINE)
   install(TARGETS bluecurve LIBRARY DESTINATION ${GTK2_LIBDIR}/gtk-2.0/${GTK2_BINARY_VERSION}/engines)
 endif()
 
-# Set up icon symlinks
-set(BUILD_ICONS_DIR "${CMAKE_CURRENT_BINARY_DIR}/icon-set")
-set(ICON_OUTPUT_FILE "${BUILD_ICONS_DIR}/.symlinks-generated")
-file(GLOB_RECURSE ICONTHEME_FILES "${CMAKE_CURRENT_SOURCE_DIR}/icons/icon-xml/*.icontheme")
-file(COPY "${CMAKE_CURRENT_SOURCE_DIR}/icons/icon-set" DESTINATION "${CMAKE_CURRENT_BINARY_DIR}")
-add_custom_command(
-  OUTPUT "${ICON_OUTPUT_FILE}"
-  COMMAND python3 "${CMAKE_CURRENT_SOURCE_DIR}/icons/symlink.py" "${CMAKE_CURRENT_SOURCE_DIR}/icons/icon-xml" "${BUILD_ICONS_DIR}/Bluecurve"
-  COMMAND gtk-update-icon-cache "${BUILD_ICONS_DIR}/Bluecurve"
-  COMMAND ${CMAKE_COMMAND} -E touch "${ICON_OUTPUT_FILE}"
-  DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/icons/symlink.py" ${ICONTHEME_FILES}
-)
-add_custom_target(generate_icon_symlinks ALL DEPENDS "${ICON_OUTPUT_FILE}")
-
-# Install icons
-set(ICON_DIRS
-  ${BUILD_ICONS_DIR}/Bluecurve
-  ${BUILD_ICONS_DIR}/Bluecurve-inverse
-  ${BUILD_ICONS_DIR}/LBluecurve
-  ${BUILD_ICONS_DIR}/LBluecurve-inverse
-)
-foreach(ICON ${ICON_DIRS})
-  install(DIRECTORY ${ICON} DESTINATION ${GTK3_PREFIX}/share/icons)
-endforeach()
+# Build & install icons via icons/CMakeLists.txt -> ${CMAKE_BINARY_DIR}/icons/Bluecurve
 
 # Install GTK 2/3/4 theme files
 set(THEME_DIRS
@@ -85,4 +62,6 @@ foreach(THEME ${THEME_DIRS})
   install(DIRECTORY ${THEME} DESTINATION ${GTK3_PREFIX}/share/themes)
 endforeach()
 
+# Install icons
+add_subdirectory(icons)
 
