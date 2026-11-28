@@ -506,6 +506,8 @@
 	<alias name="smooth" target="stock_filters-smooth"/>
 	<alias name="show-all-effects" target="stock_filters"/>
 	<alias name="tool_imageeffects" target="stock_filters"/>
+	<alias name="preferences-desktop-animations" typedir="apps" target="stock_filters"/>
+	<alias name="preferences-desktop-effects" typedir="apps" target="stock_filters"/>
 	<alias name="tools-wizard" target="stock_filters"/>
 	<alias name="quickwizard" target="stock_filters"/>
 	<alias name="help-hint" target="stock_filters"/>

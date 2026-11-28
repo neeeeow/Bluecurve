@@ -418,6 +418,7 @@
 	<alias name="documentinfo" target="stock-about"/>
 	<alias name="kdocumentinfo" target="stock-about"/>
 	<alias name="exifinfo" target="stock-about"/>
+	<alias name="license" target="stock-about"/>
 	<alias name="go-jump-locationbar" target="stock-jump-to"/>
 	<alias name="run-build" target="stock-execute"/>
 	<alias name="debug-run" target="stock-execute"/>
@@ -514,7 +515,6 @@
 	<alias name="document-encrypted" target="stock-lockscreen"/>
 	<alias name="document-encrypt" target="stock-lockscreen"/>
 	<alias name="dialog-password" typedir="status" target="stock-lockscreen"/>
-	<alias name="globe" target="stock-panel-internet"/>
 	<alias name="open-link" target="stock-panel-internet"/>
 	<alias name="open-link-rtl" target="stock-panel-internet"/>
 	<alias name="internet-services" target="stock-panel-internet"/>
@@ -586,6 +586,7 @@
 	<alias name="view-list-text" target="stock-text-generic"/>
 	<alias name="x-shape-text" target="stock-text-generic"/>
 	<alias name="gwenview" typedir="apps" target="stock-insert-image"/>
+	<alias name="eom" typedir="apps" target="stock-insert-image"/>
 
 	<!-- XFCE actions -->
 	<alias name="xfsm-shutdown" target="stock-disconnect"/>

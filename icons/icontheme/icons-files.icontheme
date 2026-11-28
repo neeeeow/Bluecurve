@@ -28,7 +28,8 @@
       <icon name="dvdr-plus"/>
       <icon name="dvdram"/>
       <icon name="dvdrom"/>
-      <icon name="dvd-video" />
+      <icon name="dvd-video"/>
+      <icon name="iso"/>
     </row><row>
       <icon name="archive"/>
       <icon name="rpm"/>
@@ -81,6 +82,14 @@
       <icon name="file-devel-perl"/>
       <icon name="file-devel-python"/>
       <icon name="file-devel-php"/>
+      <icon name="file-devel-rust"/>
+      <icon name="file-devel-go"/>
+      <icon name="file-devel-kotlin"/>
+      <icon name="file-devel-ruby"/>
+      <icon name="file-devel-cs"/>
+      <icon name="file-devel-objc"/>
+      <icon name="file-devel-javascript"/>
+      <icon name="file-devel-qml"/>
     </row><row>
       <icon name="file-gfx"/>
       <icon name="file-gfx-png"/>
@@ -104,6 +113,8 @@
       <icon name="file-audio-au"/>
       <icon name="file-audio-aiff"/>
       <icon name="file-audio-midi"/>
+      <icon name="file-audio-flac"/>
+      <icon name="file-audio-ac3"/>
     </row><row>
       <icon name="file-video"/>
       <icon name="file-video-avi"/>
@@ -246,6 +257,10 @@
 	<alias name="gnome-dev-disc-dvdram" typedir="devices" target="dvdram"/>
 	<alias name="gnome-dev-disc-dvdrom" typedir="devices" target="dvdrom"/>
 
+	<alias name="application-x-iso" target="iso"/>
+		<alias name="application-x-compressed-iso" target="iso"/>
+		<alias name="application-x-iso9660-appimage" target="iso"/>
+
 	<alias name="gnome-package" target="archive"/>
 		<alias name="gnome-mime-application-x-jar" target="archive"/>
 		<alias name="gnome-mime-application-x-tar" target="archive"/>
@@ -291,6 +306,7 @@
 	<alias name="gnome-rpm" target="rpm"/>
 		<alias name="gnome-mime-application-x-rpm" target="rpm"/>
 		<alias name="application-x-rpm" target="rpm"/>
+		<alias name="application-x-source-rpm" target="rpm"/>
 
 	<alias name="gnome-starthere" target="start-here"/>
 		<alias name="redhat-starthere" typedir="apps" target="start-here"/>
@@ -359,6 +375,7 @@
 		<alias name="application-xml" target="file-xml"/>
 		<alias name="text-rdf+xml" target="file-xml"/>
 		<alias name="application-xslt+xml" target="file-xml"/>
+		<alias name="application-json" target="file-xml"/>
 
 	<alias name="gnome-mime-application-x-gnome-app-info" target="file-info"/>
 		<alias name="gnome-mime-text-x-copying" target="file-info"/>
@@ -368,6 +385,8 @@
 		<alias name="text-x-copying" target="file-info"/>
 		<alias name="text-x-authors" target="file-info"/>
 		<alias name="text-x-credits" target="file-info"/>
+		<alias name="text-x-texinfo" target="file-info"/>
+		<alias name="text-x-nfo" target="file-info"/>
 
 	<alias name="gnome-mime-application-x-core-file" target="file-bug"/>
 		<alias name="core" target="file-bug"/>
@@ -379,6 +398,8 @@
 		<alias name="install" target="file-about"/>
 		<alias name="text-x-readme" target="file-about"/>
 		<alias name="text-x-install" target="file-about"/>
+		<alias name="text-markdown" target="file-about"/>
+		<alias name="text-x-markdown" target="file-about"/>
 	
 	<alias name="gnome-mime-application-x-theme" target="file-amusement"/>
 		<alias name="gnome-mime-application-x-e-theme" target="file-amusement"/>
@@ -423,6 +444,7 @@
 		<alias name="application-x-reject" target="file-broken"/>
 
 	<alias name="gnome-fs-loading-icon" target="file-loading"/>
+		<alias name="application-x-partial-download" target="file-loading"/>
 	
 	<alias name="gnome-unknown" target="file-unknown"/>
 		<alias name="unknown" target="file-unknown"/>
@@ -441,9 +463,11 @@
 		<alias name="gnome-mime-application-x-smil" target="file-media"/>
 		<alias name="application-x-smil" target="file-media"/>
 		<alias name="real_doc" target="file-media"/>
+		<alias name="x-media-podcast" target="file-media"/>
 	
 	<alias name="gnome-mime-application-pgp-keys" target="file-keys"/>
 		<alias name="application-pgp-keys" target="file-keys"/>
+		<alias name="application-x-pem-key" target="file-keys"/>
 	
 	<alias name="gnome-mime-image-xcf" target="file-gimp"/>
 		<alias name="gnome-mime-image-x-xcf" target="file-gimp"/>
@@ -466,6 +490,11 @@
 		<alias name="application-x-sharedlib" target="file-executable"/>
 		<alias name="application-object-file" target="file-executable"/>
 		<alias name="application-x-object" target="file-executable"/>
+		<alias name="text-x-sh" target="file-executable"/>
+		<alias name="text-x-csh" target="file-executable"/>
+		<alias name="text-x-zsh" target="file-executable"/>
+		<alias name="text-x-ksh" target="file-executable"/>
+		<alias name="text-x-script" target="file-executable"/>
 
 	<alias name="gnome-wordprocessor" target="file-wordprocessor"/>
 		<alias name="gnome-mime-application-rtf" target="file-wordprocessor"/>
@@ -558,7 +587,6 @@
 		<alias name="gnome-mime-application-x-executable" target="file-launcher"/>
 		<alias name="gnome-mime-text-x-sh" target="file-launcher"/>
 		<alias name="gnome-mime-text-x-csh" target="file-launcher"/>
-		<alias name="gnome-mime-text-x-haskell" target="file-launcher"/>
 		<alias name="gnome-mime-text-x-zsh" target="file-launcher"/>
 		<alias name="gnome-mime-text-x-ksh" target="file-launcher"/>
 		<alias name="gnome-mime-application-x-shellscript" target="file-launcher"/>
@@ -567,12 +595,6 @@
 		<alias name="application-x-executable-binary" target="file-launcher"/>
 		<alias name="application-x-executable" target="file-launcher"/>
 		<alias name="application-x-executable-script" target="file-launcher"/>
-		<alias name="text-x-sh" target="file-launcher"/>
-		<alias name="text-x-csh" target="file-launcher"/>
-		<alias name="text-x-haskell" target="file-launcher"/>
-		<alias name="text-x-zsh" target="file-launcher"/>
-		<alias name="text-x-ksh" target="file-launcher"/>
-		<alias name="text-x-script" target="file-launcher"/>
 		<alias name="application-x-shellscript" target="file-launcher"/>
 		<alias name="application-x-macbinary" target="file-launcher"/>
 		<alias name="application-x-ms-dos-executable" target="file-launcher"/>
@@ -658,6 +680,12 @@
 		<alias name="application-x-scheme" target="file-devel"/>
 		<alias name="x-wais-source" target="file-devel"/>
 		<alias name="text-x-moc" target="file-devel"/>
+		<alias name="text-x-pascal" target="file-devel"/>
+		<alias name="text-x-scala" target="file-devel"/>
+		<alias name="text-x-r" target="file-devel"/>
+		<alias name="text-x-lua" target="file-devel"/>
+		<alias name="text-x-haskell" target="file-devel"/>
+		<alias name="text-x-fortran" target="file-devel"/>
 
 	<alias name="gnome-mime-text-x-c" target="file-devel-c"/>
 		<alias name="gnome-mime-text-x-csrc" target="file-devel-c"/>
@@ -679,6 +707,7 @@
 		<alias name="text-x-c-header" target="file-devel-h"/>
 		<alias name="text-x-chdr" target="file-devel-h"/>
 		<alias name="text-x-c++hdr" target="file-devel-h"/>
+		<alias name="text-x-objchdr" target="file-devel-h"/>
 
 	<alias name="gnome-mime-text-x-java" target="file-devel-java"/>
 		<alias name="gnome-mime-text-x-java-byte-code" target="file-devel-java"/>
@@ -708,6 +737,27 @@
 	<alias name="gnome-mime-application-x-php" target="file-devel-php"/>
 		<alias name="source_php" target="file-devel-php"/>
 		<alias name="application-x-php" target="file-devel-php"/>
+
+	<alias name="text-rust" target="file-devel-rust"/>
+		<alias name="text-x-rust" target="file-devel-rust"/>
+
+	<alias name="text-x-go" target="file-devel-go"/>
+
+	<alias name="text-x-kotlin" target="file-devel-kotlin"/>
+
+	<alias name="application-x-ruby" target="file-devel-ruby"/>
+
+	<alias name="text-x-csharp" target="file-devel-cs"/>
+		<alias name="text-csharp" target="file-devel-cs"/>
+
+	<alias name="text-x-objcsrc" target="file-devel-objc"/>
+
+	<alias name="text-x-javascript" target="file-devel-javascript"/>
+		<alias name="text-javascript" target="file-devel-javascript"/>
+		<alias name="application-x-javascript" target="file-devel-javascript"/>
+		<alias name="application-javascript" target="file-devel-javascript"/>
+
+	<alias name="text-x-qml" target="file-devel-qml"/>
 
 	<alias name="gnome-mime-image" target="file-gfx"/>
 		<alias name="gnome-mime-image-x-portable-anymap" target="file-gfx"/>
@@ -804,7 +854,6 @@
 		<alias name="text-x-dvi" target="file-printer-dvi"/>
 
 	<alias name="gnome-mime-audio" target="file-audio"/>
-		<alias name="gnome-mime-audio-x-ac3" target="file-audio"/>
 		<alias name="gnome-mime-audio-x-it" target="file-audio"/>
 		<alias name="gnome-mime-audio-x-mod" target="file-audio"/>
 		<alias name="gnome-mime-audio-x-s3m" target="file-audio"/>
@@ -817,8 +866,6 @@
 		<alias name="sound" target="file-audio"/>
 		<alias name="audio" target="file-audio"/>
 		<alias name="audio-x-generic" target="file-audio"/>
-		<alias name="audio-x-ac3" target="file-audio"/>
-		<alias name="audio-ac3" target="file-audio"/>
 		<alias name="audio-x-it" target="file-audio"/>
 		<alias name="audio-x-mod" target="file-audio"/>
 		<alias name="audio-x-s3m" target="file-audio"/>
@@ -856,6 +903,13 @@
 		<alias name="midi" target="file-audio-midi"/>
 		<alias name="audio-x-midi" target="file-audio-midi"/>
 		<alias name="audio-midi" target="file-audio-midi"/>
+
+	<alias name="audio-flac" target="file-audio-flac"/>
+		<alias name="audio-x-flac" target="file-audio-flac"/>
+
+	<alias name="gnome-mime-audio-x-ac3" target="file-audio-ac3"/>
+		<alias name="audio-x-ac3" target="file-audio-ac3"/>
+		<alias name="audio-ac3" target="file-audio-ac3"/>
 
 	<alias name="gnome-mime-video" target="file-video"/>
 		<alias name="video" target="file-video"/>

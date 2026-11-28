@@ -245,6 +245,7 @@
 	<alias name="system-config-language" target="icon-globe"/>
 		<alias name="preferences-desktop-locale" target="icon-globe"/>
 		<alias name="yast-language" target="icon-globe"/>
+		<alias name="globe" typedir="actions" target="icon-globe"/>
 
 	<alias name="preferences-system-network-ldap" target="icon-network-address"/>
 		<alias name="yast-ldap-kerberos" target="icon-network-address"/>
@@ -290,7 +291,9 @@
 		<alias name="mate-panel-notification-area" target="icon-instantmessage"/>
 		<alias name="preferences-desktop-notification" target="icon-instantmessage"/>
 		<alias name="preferences-desktop-notification-bell" target="icon-instantmessage"/>
-	
+		<alias name="notification" typedir="actions" target="icon-instantmessage"/>
+		<alias name="notifications" typedir="actions" target="icon-instantmessage"/>
+
 	<alias name="redhat-email" target="icon-email"/>
 		<alias name="evolution" target="icon-email"/>
 		<alias name="email" target="icon-email"/>
@@ -533,6 +536,11 @@
 	<alias name="monitor" target="icon-monitor"/>
 		<alias name="monitor" typedir="devices" target="icon-monitor"/>
 		<alias name="video-display" typedir="devices" target="icon-monitor"/>
+		<alias name="display-capplet" target="icon-monitor"/>
+		<alias name="display" target="icon-monitor"/>
+		<alias name="preferences-desktop-display" target="icon-monitor"/>
+		<alias name="mate-preferences-desktop-display" target="icon-monitor"/>
+		<alias name="org.xfce.settings.display" target="icon-monitor"/>
 
 	<alias name="system-config-xfree" target="icon-x-config"/>
 		<alias name="xorg" target="icon-x-config"/>
@@ -751,6 +759,7 @@
 		<alias name="kwin" target="icon-windowmanager"/>
 		<alias name="windowlist" target="icon-windowmanager"/>
 		<alias name="preferences-system-windows" target="icon-windowmanager"/>
+		<alias name="preferences-desktop-activities" target="icon-windowmanager"/>
 		<alias name="mate-panel-window-list" target="icon-windowmanager"/>
 		<alias name="mate-panel-window-menu" target="icon-windowmanager"/>
 		<alias name="org.xfce.panel.windowmenu" target="icon-windowmanager"/>
@@ -808,14 +817,10 @@
 
 	<alias name="gnome-settings-ui-behavior" target="icon-menus-toolbars"/>
 
-	<alias name="display-capplet" target="icon-resize-screen"/>
-		<alias name="display" target="icon-resize-screen"/>
-		<alias name="preferences-desktop-display" target="icon-resize-screen"/>
-		<alias name="mate-panel-workspace-switcher" target="icon-resize-screen"/>
-		<alias name="mate-preferences-desktop-display" target="icon-resize-screen"/>
+	<alias name="mate-panel-workspace-switcher" target="icon-resize-screen"/>
 		<alias name="org.xfce.panel.pager" target="icon-resize-screen"/>
-		<alias name="org.xfce.settings.display" target="icon-resize-screen"/>
 		<alias name="org.xfce.workspaces" target="icon-resize-screen"/>
+		<alias name="preferences-desktop-virtual" target="icon-resize-screen"/>
 
 	<alias name="gnome-settings-accessibility-technologies" target="icon-accessibility-technologies"/>
 		<alias name="kaccess" target="icon-accessibility-technologies"/>
