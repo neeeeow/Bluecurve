@@ -431,6 +431,7 @@
 		<alias name="yast-fonts" target="icon-fonts"/>
 		<alias name="kfontview" target="icon-fonts"/>
 		<alias name="org.gnome.font-viewer" target="icon-fonts"/>
+		<alias name="org.fontforge.FontForge" target="icon-fonts"/>
 	
 	<alias name="gnome-user-interface" target="icon-system-preferences"/>
 		<alias name="package_settings" target="icon-system-preferences"/>

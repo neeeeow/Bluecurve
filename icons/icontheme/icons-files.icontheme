@@ -259,7 +259,6 @@
 
 	<alias name="application-x-iso" target="iso"/>
 		<alias name="application-x-compressed-iso" target="iso"/>
-		<alias name="application-x-iso9660-appimage" target="iso"/>
 
 	<alias name="gnome-package" target="archive"/>
 		<alias name="gnome-mime-application-x-jar" target="archive"/>
@@ -302,6 +301,8 @@
 		<alias name="application-x-bzip" target="archive"/>
 		<alias name="application-x-bzip-compressed-tar" target="archive"/>
 		<alias name="application-zip" target="archive"/>
+		<alias name="application-vnd.appimage" target="archive"/>
+		<alias name="application-vnd.flatpak.ref" target="archive"/>
 
 	<alias name="gnome-rpm" target="rpm"/>
 		<alias name="gnome-mime-application-x-rpm" target="rpm"/>
