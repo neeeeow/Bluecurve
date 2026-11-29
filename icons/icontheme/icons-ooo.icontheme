@@ -524,6 +524,7 @@
 	<alias name="view-presentation" target="stock_slide-show"/>
 	<alias name="view-filter" target="stock_standard-filter"/>
 	<alias name="kt-add-filters" target="stock_standard-filter"/>
+	<alias name="preferences-desktop-filter" typedir="apps" target="stock_standard-filter"/>
 	<alias name="tools-check-spelling" target="stock_spellcheck"/>
 	<alias name="autocorrection" target="stock_autospellcheck"/>
 	<alias name="modified" target="stock_insert-file"/>

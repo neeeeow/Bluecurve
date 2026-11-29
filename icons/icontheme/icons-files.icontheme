@@ -156,7 +156,6 @@
 		<alias name="caja_home" typedir="apps" target="folder-home"/>
 
 	<alias name="gnome-folder-apps" target="folder-apps"/>
-		<alias name="gnome-applications" typedir="apps" target="folder-apps"/>
 
 	<alias name="gnome-folder-locked" target="folder-locked"/>
 		<alias name="folder_locked" target="folder-locked"/>
@@ -339,6 +338,7 @@
 
 	<alias name="input-tablet" typedir="devices" target="tablet"/>
 		<alias name="tablet" typedir="devices" target="tablet"/>
+		<alias name="preferences-desktop-tablet" typedir="apps" target="tablet"/>
 
 	<alias name="document-scan" typedir="actions" target="scanner"/>
 		<alias name="scanner" typedir="apps" target="scanner"/>

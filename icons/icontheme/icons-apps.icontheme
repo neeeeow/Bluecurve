@@ -226,6 +226,7 @@
 		<alias name="proton-vpn-logo" target="icon-security-global"/>
 		<alias name="preferences-system-network-vpn" target="icon-security-global"/>
 		<alias name="yast-vpn" target="icon-security-global"/>
+		<alias name="nm-device-wired-secure" target="icon-security-global"/>
 
 	<alias name="applications-internet" target="icon-internet"/>
 		<alias name="preferences-online-accounts" target="icon-internet"/>
@@ -236,11 +237,14 @@
 		<alias name="package_network" target="icon-network"/>
 		<alias name="applications-network" target="icon-network"/>
 		<alias name="network-wired" typedir="devices" target="icon-network"/>
+		<alias name="nm-device-wired" target="icon-network"/>
 
 	<alias name="password" target="icon-security-keys"/>
 		<alias name="kwalletmanager" target="icon-security-keys"/>
 		<alias name="kwalletmanager2" target="icon-security-keys"/>
 		<alias name="org.kde.kwalletmanager5" target="icon-security-keys"/>
+		<alias name="gcr-key" target="icon-security-keys"/>
+		<alias name="gcr-key-pair" target="icon-security-keys"/>
 
 	<alias name="system-config-language" target="icon-globe"/>
 		<alias name="preferences-desktop-locale" target="icon-globe"/>
@@ -260,6 +264,7 @@
 	<alias name="preferences-desktop-user-password" target="icon-user-keys"/>
 		<alias name="system-switch-user" typedir="actions" target="icon-user-keys"/>
 		<alias name="xfsm-switch-user" typedir="actions" target="icon-user-keys"/>
+		<alias name="gcr-password" target="icon-user-keys"/>
 
 	<alias name="klipper" target="icon-clipboard"/>
 	<alias name="clipman" target="icon-clipboard"/>
@@ -306,6 +311,7 @@
 		<alias name="claws-mail" target="icon-email"/>
 		<alias name="seamonkey-mail" target="icon-email"/>
 		<alias name="ktnef" target="icon-email"/>
+		<alias name="kube-mail" target="icon-email"/>
 
 	<alias name="redhat-office" target="icon-office"/>
 		<alias name="applications-office" target="icon-office"/>
@@ -453,6 +459,7 @@
 		<alias name="applications-development" target="icon-development"/>
 
 	<alias name="gnome-unknown" target="icon-unknown"/>
+		<alias name="ktip" target="icon-unknown"/>
 	
 	<alias name="gnome-help" target="icon-help"/>
 		<alias name="khelpcenter" target="icon-help"/>
@@ -475,6 +482,7 @@
 	<alias name="gnome-lockscreen" target="icon-security-lock"/>
 		<alias name="passwd" target="icon-security-lock"/>
 		<alias name="system-lock-screen" target="icon-security-lock"/>
+		<alias name="nm-vpn-standalone-lock" target="icon-security-lock"/>
 
 	<alias name="redhat-server_settings" target="icon-server"/>
 		<alias name="gnome-server-config" target="icon-server"/>
@@ -621,6 +629,7 @@
 		<alias name="calamares" target="icon-system-packages"/>
 		<alias name="engrampa" target="icon-system-packages"/>
 		<alias name="ark" target="icon-system-packages"/>
+		<alias name="org.kde.ark" target="icon-system-packages"/>
 
 	<alias name="system-config-packages" target="icon-packages"/>
 		<alias name="apper" target="icon-packages"/>
@@ -634,6 +643,7 @@
 		
 	<alias name="bug-buddy" target="icon-bug"/>
 		<alias name="tools-report-bug" typedir="actions" target="icon-bug"/>
+		<alias name="org.freedesktop.GnomeAbrt" target="icon-bug"/>
 
 	<alias name="tvtime" target="icon-television"/>
 		<alias name="xawtv" target="icon-television"/>
@@ -740,9 +750,11 @@
 		<alias name="winprops" target="icon-applications"/>
 		<alias name="mate-session-properties" target="icon-applications"/>
 		<alias name="org.xfce.session" target="icon-applications"/>
+		<alias name="ksmserver" target="icon-applications"/>
 		<alias name="applications-all" target="icon-applications"/>
 		<alias name="applications-other" target="icon-applications"/>
 		<alias name="application-menu" typedir="actions" target="icon-applications"/>
+		<alias name="gnome-applications" target="icon-applications"/>
 
 	<alias name="applet-busy" target="icon-update-applet"/>
 		<alias name="system-software-update" typedir="status" target="icon-update-applet"/>
@@ -841,6 +853,7 @@
 
 	<alias name="gucharmap" target="icon-character-map"/>
 		<alias name="accessories-character-map" target="icon-character-map"/>
+		<alias name="org.gnome.Tecla" target="icon-character-map"/>
 
 	<alias name="disks" target="icon-disks"/>
 		<alias name="preferences-system-disks" target="icon-disks"/>
@@ -850,6 +863,8 @@
 
 	<alias name="mtr_icon" target="icon-traceroute"/>
 		<alias name="network-wireless" typedir="devices" target="icon-traceroute"/>
+		<alias name="nm-device-wireless" target="icon-traceroute"/>
+		<alias name="nm-device-wwan" target="icon-traceroute"/>
 
 	<alias name="xchat" target="icon-groupchat"/>
 		<alias name="io.github.Hexchat" target="icon-groupchat"/>

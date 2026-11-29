@@ -70,4 +70,6 @@
 
 	<alias name="org.xfce.panel.weather" typedir="apps" target="stock_weather-few-clouds"/>
 
+	<alias name="nm-no-connection" typedir="apps" target="network-error"/>
+
 </theme>
