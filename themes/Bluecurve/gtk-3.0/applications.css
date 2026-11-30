@@ -41,15 +41,15 @@
 }
 
 .caja-notebook scrolledwindow scrollbar.horizontal {
-	margin: 0px -1px 0px -1px;
+	margin: 0px;
 }
 
 .caja-notebook scrolledwindow scrollbar.vertical {
-	margin: -1px -1px 0px 0px;
+	margin: 0px;
 }
 
 .caja-notebook scrolledwindow scrollbar.vertical:dir(rtl) {
-	margin: -1px 0px 0px -1px;
+	margin: 0px;
 }
 
 .caja-pathbar button.slider-button > image {
@@ -113,22 +113,15 @@
 	border: 1px solid @medium_border_color;
 }
 
-.thunar scrolledwindow.shortcuts-pane scrollbar.vertical {
-	padding-right: 1px;
-}
-
 .thunar notebook scrollbar.horizontal {
-	margin: -3px 0px -1px 0px;
-	padding-bottom: 1px;
+	margin: 0px;
 }
 
 .thunar notebook scrollbar.vertical {
-	margin: -1px -1px 0px -3px;
-	padding-right: 1px;
+	margin: 0px;
 }
 
 .thunar notebook scrollbar.vertical:dir(rtl) {
-	margin: -1px -4px 0px -1px;
-	padding-left: 1px;
+	margin: 0px;
 }
 

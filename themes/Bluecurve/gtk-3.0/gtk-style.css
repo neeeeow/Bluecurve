@@ -32,6 +32,7 @@
 	-GtkMenu-horizontal-offset: -5px;
 	-GtkScrollbar-has-backward-stepper: true;
 	-GtkScrollbar-has-forward-stepper: true;
+	-GtkScrolledWindow-scrollbar-spacing: 0;
 	-gtk-icon-style: regular;
 
 	outline: dotted 1px @outline_color;
@@ -2032,22 +2033,14 @@ scrolledwindow scrollbar.vertical:dir(rtl) {
 	margin: -1px 0px -1px -1px;
 }
 
-treeview ~ scrollbar.horizontal,
-textview ~ scrollbar.horizontal,
-iconview ~ scrollbar.horizontal {
-	margin: -3px -1px -1px -1px;
-}
-
-treeview ~ scrollbar.vertical,
-textview ~ scrollbar.vertical,
-iconview ~ scrollbar.vertical {
-	margin: -1px -1px -1px -3px;
-}
-
-treeview ~ scrollbar.vertical:dir(rtl),
-textview ~ scrollbar.vertical:dir(rtl),
-iconview ~ scrollbar.vertical:dir(rtl) {
-	margin: -1px -3px -1px -1px;
+scrollbar.overlay-indicator,
+treeview ~ scrollbar.overlay-indicator,
+textview ~ scrollbar.overlay-indicator,
+iconview ~ scrollbar.overlay-indicator,
+treeview ~ scrollbar.overlay-indicator:dir(rtl),
+textview ~ scrollbar.overlay-indicator:dir(rtl),
+iconview ~ scrollbar.overlay-indicator:dir(rtl) {
+	margin: 0px;
 }
 
 /**********************************************/
