@@ -80,4 +80,9 @@
 	box-shadow: inset -1px -1px @box_shadow_dark_color, inset 1px 1px @box_shadow_light_color;
 }
 
+/* Whisker Menu */
+#whiskermenu-window scrolledwindow.frame {
+    border: 1px solid @border_color;
+}
+
 
