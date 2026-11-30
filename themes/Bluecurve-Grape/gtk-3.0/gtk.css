@@ -50,6 +50,8 @@
 @define-color link_color #0000ee;
 @define-color link_visited_color #551a8b;
 
+@define-color accent_color @theme_selected_bg_color;
+
 /**********************************************/
 /* Tooltip colors */
 /**********************************************/
