@@ -380,7 +380,9 @@
 		<alias name="org.kde.elisa" target="icon-audio"/>
 		<alias name="juk" target="icon-audio"/>
 		<alias name="org.kde.juk" target="icon-audio"/>
+		<alias name="org.xfce.audioplayer" target="icon-audio"/>
 		<alias name="pragha" target="icon-audio"/>
+		<alias name="pragha-panel" target="icon-audio"/>
 
 	<alias name="redhat-sound_video" target="icon-media"/>
 		<alias name="gnome-multimedia" target="icon-media"/>
@@ -390,6 +392,7 @@
 		<alias name="xine_48x48" target="icon-media"/>
 		<alias name="kmplayer" target="icon-media"/>
 		<alias name="org.xfce.parole" target="icon-media"/>
+		<alias name="org.xfce.videoplayer" target="icon-media"/>
 		<alias name="plasma-media-center" target="icon-media"/>
 		<alias name="dragonplayer" target="icon-media"/>
 		<alias name="preferences-desktop-multimedia" target="icon-media"/>
@@ -845,6 +848,7 @@
 		<alias name="org.kde.CrowTranslate" target="icon-languages"/>
 		<alias name="lokalize" target="icon-languages"/>
 		<alias name="org.kde.lokalize" target="icon-languages"/>
+		<alias name="net.poedit.Poedit" target="icon-languages"/>
 		<alias name="languages" typedir="actions" target="icon-languages"/>
 		<alias name="language-chooser" typedir="actions" target="icon-languages"/>
 		<alias name="set-language" typedir="actions" target="icon-languages"/>

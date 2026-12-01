@@ -587,6 +587,8 @@
 	<alias name="x-shape-text" target="stock-text-generic"/>
 	<alias name="gwenview" typedir="apps" target="stock-insert-image"/>
 	<alias name="org.kde.gwenview" typedir="apps" target="stock-insert-image"/>
+	<alias name="org.xfce.ristretto" typedir="apps" target="stock-insert-image"/>
+	<alias name="org.xfce.imageviewer" typedir="apps" target="stock-insert-image"/>
 	<alias name="eom" typedir="apps" target="stock-insert-image"/>
 
 	<!-- XFCE actions -->
