@@ -602,6 +602,8 @@
 		<alias name="gnome-mime-application-pgp-encrypted" target="file-security"/>
 		<alias name="encrypted" target="file-security"/>
 		<alias name="application-pgp-encrypted" target="file-security"/>
+		<alias name="document-encrypt" typedir="actions" target="file-security"/>
+		<alias name="document-encrypted" typedir="actions" target="file-security"/>
 
 	<alias name="gnome-clipboard" target="file-clipboard"/>
 	

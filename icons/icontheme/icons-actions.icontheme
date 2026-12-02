@@ -138,6 +138,15 @@
 	  <icon name="stock-view-tree"/>
 	  <icon name="stock-text-generic"/>
 	  <icon name="stock-line-indent"/>
+    </row><row>
+    			<!-- ROW 9 -->
+	  <icon name="stock-document-close"/>
+	  <icon name="stock-save-special"/>
+	  <icon name="stock-download-later"/>
+	  <icon name="stock-download-internet"/>
+	  <icon name="stock-paste-special"/>
+	  <icon name="stock-unlock"/>
+	  <icon name="stock-heart"/>
     </row>
   </layout>
 
@@ -399,10 +408,12 @@
 	<alias name="document-revert-rtl" target="stock-revert-to-saved"/>
 	<alias name="edit-duplicate" target="stock-copy"/>
 	<alias name="document-duplicate" target="stock-copy"/>
+	<alias name="edit-reset" target="stock-undo"/>
 	<alias name="refreshstructure" target="stock-refresh"/>
 	<alias name="amarok_playlist_refresh" target="stock-refresh"/>
 	<alias name="action-unavailable" target="stock-stop"/>
 	<alias name="error" target="stock-stop"/>
+	<alias name="home" target="stock-home"/>
 	<alias name="go-home-large" target="stock-home"/>
 	<alias name="akonadi-phone-home" target="stock-home"/>
 	<alias name="homerun" typedir="apps" target="stock-home"/>
@@ -431,6 +442,7 @@
 	<alias name="mail-forward-attachment" target="stock-attach"/>
 	<alias name="document-edit-verify" target="stock-find"/>
 	<alias name="document-preview" target="stock-find"/>
+	<alias name="preview" target="stock-find"/>
 	<alias name="delete" target="stock-delete"/>
 	<alias name="usermenu-delete" target="stock-delete"/>
 	<alias name="mail-deleted" target="stock-delete"/>
@@ -510,8 +522,6 @@
 	<alias name="mail-encrypted" target="stock-lockscreen"/>
 	<alias name="mail-encrypted-full" target="stock-lockscreen"/>
 	<alias name="kt-encrypted" target="stock-lockscreen"/>
-	<alias name="document-encrypted" target="stock-lockscreen"/>
-	<alias name="document-encrypt" target="stock-lockscreen"/>
 	<alias name="dialog-password" typedir="status" target="stock-lockscreen"/>
 	<alias name="open-link" target="stock-panel-internet"/>
 	<alias name="open-link-rtl" target="stock-panel-internet"/>
@@ -543,6 +553,7 @@
 	<alias name="edit-clear-list" target="stock-clear"/>
 	<alias name="edit-clear-history" target="stock-clear"/>
 	<alias name="edit-clear-all" target="stock-clear"/>
+	<alias name="document-cleanup" target="stock-clear"/>
 	<alias name="sweeper" typedir="apps" target="stock-clear"/>
 	<alias name="project_archive" target="stock-archive-new"/>
 	<alias name="archive-insert" target="stock-archive-insert"/>

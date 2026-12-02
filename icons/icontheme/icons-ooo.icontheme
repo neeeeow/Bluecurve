@@ -354,6 +354,7 @@
 	<alias name="edit-comment" target="stock_draw-callouts"/>
 	<alias name="comment" target="stock_draw-callouts"/>
 	<alias name="pdf-annotations" target="stock_draw-callouts"/>
+	<alias name="dialog-messages" target="stock_draw-callouts"/>
 	<alias name="document-page-setup" target="stock_form-autopilots"/>
 	<alias name="insert-button" target="stock_form-button"/>
 	<alias name="gnumeric-object-button" target="stock_form-button"/>
@@ -452,6 +453,7 @@
 	<alias name="object-flip-horizontal" target="stock_flip"/>
 	<alias name="gradient" target="stock_gradient"/>
 	<alias name="color-gradient" target="stock_gradient"/>
+	<alias name="grey-scale" target="stock_gradient"/>
 	<alias name="align-vertical-bottom" target="stock_graphics-align-bottom"/>
 	<alias name="object-align-vertical-bottom-calligra" target="stock_graphics-align-bottom"/>
 	<alias name="format-align-vertical-bottom" target="stock_graphics-align-bottom"/>
@@ -510,6 +512,7 @@
 	<alias name="help-hint" target="stock_filters"/>
 	<alias name="edit-image" target="stock_filters"/>
 	<alias name="editimage" target="stock_filters"/>
+	<alias name="edit_animation" target="stock_filters"/>
 	<alias name="select" target="stock_hyperlink-target"/>
 	<alias name="edit-select" target="stock_hyperlink-target"/>
 	<alias name="edit-move" target="stock_transform-move"/>
@@ -521,6 +524,7 @@
 	<alias name="view-presentation" target="stock_slide-show"/>
 	<alias name="view-filter" target="stock_standard-filter"/>
 	<alias name="kt-add-filters" target="stock_standard-filter"/>
+	<alias name="dialog-filters" target="stock_standard-filter"/>
 	<alias name="preferences-desktop-filter" typedir="apps" target="stock_standard-filter"/>
 	<alias name="tools-check-spelling" target="stock_spellcheck"/>
 	<alias name="autocorrection" target="stock_autospellcheck"/>

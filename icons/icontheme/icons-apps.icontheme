@@ -754,6 +754,7 @@
 		<alias name="update-medium" typedir="status" target="icon-update-applet"/>
 		<alias name="update-low" typedir="status" target="icon-update-applet"/>
 		<alias name="update-none" typedir="status" target="icon-update-applet"/>
+		<alias name="system-upgrade" typedir="actions" target="icon-update-applet"/>
 
 	<alias name="gnome-ccwindowmanager" target="icon-windowmanager"/>
 		<alias name="gnome-window-manager" target="icon-windowmanager"/>
