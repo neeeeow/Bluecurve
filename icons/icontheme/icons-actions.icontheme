@@ -364,7 +364,6 @@
 	<alias name="cdplayer-record" target="stock-media-rec"/>
 	<alias name="cdplayer-next" target="stock-media-next"/>
 	<alias name="cdplayer-forward" target="stock-media-ffwd"/>
-	<alias name="applets-screenshooter" typedir="apps" target="stock-panel-screenshot"/>
 	<alias name="epiphany-fullscreen" target="stock-fullscreen"/>
 	<alias name="gthumb-fullscreen" target="stock-fullscreen"/>
 	<alias name="gthumb-add-comment" target="stock-edit"/>
@@ -423,6 +422,7 @@
 	<alias name="run-build" target="stock-execute"/>
 	<alias name="debug-run" target="stock-execute"/>
 	<alias name="scriptnew" target="stock-execute"/>
+	<alias name="dialog-scripts" target="stock-execute"/>
 	<alias name="amarok_scripts" target="stock-execute"/>
 	<alias name="document-edit" target="stock-edit"/>
 	<alias name="document-edit-sign" target="stock-edit"/>
@@ -473,8 +473,6 @@
 	<alias name="color-select" target="stock-select-color"/>
 	<alias name="preferences-desktop-color" typedir="apps" target="stock-select-color"/>
 	<alias name="settings-configure" target="stock-preferences"/>
-	<alias name="configure-toolbars" target="stock-preferences"/>
-	<alias name="configure-shortcuts" target="stock-preferences"/>
 	<alias name="configure_project" target="stock-preferences"/>
 	<alias name="configure_kile" target="stock-preferences"/>
 	<alias name="tab-new" target="stock-new-tab"/>
@@ -585,9 +583,6 @@
 	<alias name="view-process-all-tree" target="stock-view-tree"/>
 	<alias name="view-list-text" target="stock-text-generic"/>
 	<alias name="x-shape-text" target="stock-text-generic"/>
-	<alias name="gwenview" typedir="apps" target="stock-insert-image"/>
-	<alias name="org.kde.gwenview" typedir="apps" target="stock-insert-image"/>
-	<alias name="eom" typedir="apps" target="stock-insert-image"/>
 
 	<!-- XFCE actions -->
 	<alias name="xfsm-shutdown" target="stock-disconnect"/>
@@ -654,8 +649,6 @@
 	<alias name="editdelete" typedir="actions" target="stock-delete"/>
 	<alias name="cd" typedir="actions" target="stock-cdrom"/>
 	<alias name="colorpicker" typedir="actions" target="stock-select-color"/>
-	<alias name="configure_shortcuts" typedir="actions" target="stock-preferences"/>
-	<alias name="configure_toolbars" typedir="actions" target="stock-preferences"/>
 	<alias name="viewmag1" typedir="actions" target="stock-zoom-100"/>
 	<alias name="viewmagfit" typedir="actions" target="stock-zoom-fit"/>
 	<alias name="viewmag+" typedir="actions" target="stock-zoom-in"/>

@@ -369,7 +369,6 @@
 	<alias name="quickopen-file" target="stock_form-file-selection"/>
 	<alias name="x-shape-image" target="stock_form-image-control"/>
 	<alias name="viewimage" target="stock_form-image-control"/>
-	<alias name="viewimage" target="stock_form-image-control"/>
 	<alias name="label" target="stock_form-label"/>
 	<alias name="label-amarok" target="stock_form-label"/>
 	<alias name="gnumeric-object-label" target="stock_form-label"/>
@@ -388,7 +387,6 @@
 	<alias name="insert-endnote" target="stock_insert_endnote"/>
 	<alias name="insert-footnote" target="stock_insert_footnote"/>
 	<alias name="graphics" target="stock_insert_graphic"/>
-	<alias name="character-set" target="stock_insert_special_character"/>
 	<alias name="xml-text-new" target="stock_new-text"/>
 	<alias name="insert-text" target="stock_new-text"/>
 	<alias name="show-gpu-effects" target="stock_3d-effects"/>
@@ -446,7 +444,6 @@
 	<alias name="object-order-lower-calligra" target="stock_bring-backward"/>
 	<alias name="view-grid" target="stock_display-grid"/>
 	<alias name="distortionfx" target="stock_distort"/>
-	<alias name="draw-circle" target="stock_draw-circle"/>
 	<alias name="tool_polygon" target="stock_draw-polygon-45-filled"/>
 	<alias name="object-ungroup" target="stock_exit-group"/>
 	<alias name="object-ungroup-calligra" target="stock_exit-group"/>

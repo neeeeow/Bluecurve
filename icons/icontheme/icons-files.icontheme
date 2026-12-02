@@ -226,6 +226,7 @@
 		<alias name="application-x-cd-image" target="cd"/>
 		<alias name="media-optical" typedir="devices" target="cd"/>
 		<alias name="drive-optical" typedir="devices" target="cd"/>
+		<alias name="tools-media-optical-copy" typedir="actions" target="cd"/>
 
 	<alias name="gnome-cd-audio" target="cd-audio"/>
 		<alias name="gnome-dev-cdrom-audio" typedir="devices" target="cd-audio"/>
@@ -506,7 +507,6 @@
 		<alias name="gnome-mime-application-vnd.ms-word" target="file-wordprocessor"/>
 		<alias name="gnome-mime-application-x-abiword" target="file-wordprocessor"/>
 		<alias name="gnome-mime-application-x-applix-word" target="file-wordprocessor"/>
-		<alias name="gnome-mime-application-x-abiword" target="file-wordprocessor"/>
 		<alias name="gnome-mime-application-x-kword" target="file-wordprocessor"/>
 		<alias name="gnome-mime-application-x-lyx" target="file-wordprocessor"/>
 		<alias name="ooo_writer" target="file-wordprocessor"/>
@@ -523,7 +523,6 @@
 		<alias name="application-vnd.ms-word" target="file-wordprocessor"/>
 		<alias name="application-x-abiword" target="file-wordprocessor"/>
 		<alias name="application-x-applix-word" target="file-wordprocessor"/>
-		<alias name="application-x-abiword" target="file-wordprocessor"/>
 		<alias name="application-x-kword" target="file-wordprocessor"/>
 		<alias name="application-x-lyx" target="file-wordprocessor"/>
 		<alias name="libreoffice-text" target="file-wordprocessor"/>
@@ -566,7 +565,6 @@
 		<alias name="gnome-mime-application-kspread" target="file-spreadsheet"/>
 		<alias name="ooo_calc" target="file-spreadsheet"/>
 		<alias name="spreadsheet" target="file-spreadsheet"/>
-		<alias name="hancomsheet" target="file-spreadsheet"/>
 		<alias name="hancomsheet" target="file-spreadsheet"/>
 		<alias name="application-x-gnumeric" target="file-spreadsheet"/>
 		<alias name="application-vnd.stardivison.calc" target="file-spreadsheet"/>
@@ -825,7 +823,6 @@
 		<alias name="image-ico" target="file-gfx-ico"/>
 
 	<alias name="gnome-dev-printer" typedir="devices" target="file-printer"/>
-		<alias name="print-manager" typedir="apps" target="file-printer"/>
 		<alias name="501_printeradmin" target="file-printer"/>
 		<alias name="ooo_printeradmin" target="file-printer"/>
 

@@ -4,7 +4,6 @@
    <source size="32" sizedir="32x32"/>
    <source size="36" sizedir="36x36"/>
    <source size="48" sizedir="48x48"/>
-   <source size="96" sizedir="96x96"/>
   <layout>
     <row>
       <icon name="icon-accessories"/>
@@ -123,6 +122,14 @@
       <icon name="icon-groupchat"/>
       <icon name="icon-network-wizard"/>
       <icon name="icon-cd-burn"/>
+    </row><row>
+      <icon name="icon-terminal-shell"/>
+      <icon name="icon-terminal-x"/>
+      <icon name="icon-document-viewer"/>
+      <icon name="icon-image-viewer"/>
+      <icon name="icon-wayland"/>
+      <icon name="icon-notification"/>
+      <icon name="icon-hex-editor"/>
     </row>
   </layout>
 
@@ -143,6 +150,11 @@
 		<alias name="org.kde.nota" target="icon-notepad"/>
 		<alias name="org.xfce.mousepad" target="icon-notepad"/>
 		<alias name="org.xfce.texteditor" target="icon-notepad"/>
+		<alias name="kwrite" target="icon-notepad"/>
+		<alias name="org.kde.kwrite" target="icon-notepad"/>
+		<alias name="kate" target="icon-notepad"/>
+		<alias name="org.kde.kate" target="icon-notepad"/>
+		<alias name="editor" typedir="actions" target="icon-notepad"/>
 
 	<alias name="gcalctool" target="icon-calculator"/>
 		<alias name="gnome-calc2" target="icon-calculator"/>
@@ -150,6 +162,7 @@
 		<alias name="gnome-calculator" target="icon-calculator"/>
 		<alias name="org.gnome.Calculator" target="icon-calculator"/>
 		<alias name="kcalc" target="icon-calculator"/>
+		<alias name="org.kde.plasma.calculator" target="icon-calculator"/>
 		<alias name="accessories-calculator" target="icon-calculator"/>
 		<alias name="cantor" target="icon-calculator"/>
 		<alias name="applications-education-mathematics" target="icon-calculator"/>
@@ -169,6 +182,9 @@
 		<alias name="x-office-address-book" typedir="mimetypes" target="icon-logbook"/>
 		<alias name="kontact" target="icon-logbook"/>
 		<alias name="kviewshell" target="icon-logbook"/>
+		<alias name="org.gnome.Contacts" target="icon-logbook"/>
+		<alias name="org.gnome.Contacts.Devel" target="icon-logbook"/>
+		<alias name="viewlog" typedir="actions" target="icon-logbook"/>
 
 	<alias name="gdict" target="icon-documentation"/>
 		<alias name="accessories-dictionary" target="icon-documentation"/>
@@ -230,14 +246,7 @@
 
 	<alias name="applications-internet" target="icon-internet"/>
 		<alias name="preferences-online-accounts" target="icon-internet"/>
-
-	<alias name="gnome-networktool" target="icon-network"/>
-		<alias name="gnome-modem" target="icon-network"/>
-		<alias name="network-manager" target="icon-network"/>
-		<alias name="package_network" target="icon-network"/>
-		<alias name="applications-network" target="icon-network"/>
-		<alias name="network-wired" typedir="devices" target="icon-network"/>
-		<alias name="nm-device-wired" target="icon-network"/>
+		<alias name="redhat-internet" target="icon-internet"/>
 
 	<alias name="password" target="icon-security-keys"/>
 		<alias name="kwalletmanager" target="icon-security-keys"/>
@@ -250,6 +259,7 @@
 		<alias name="preferences-desktop-locale" target="icon-globe"/>
 		<alias name="yast-language" target="icon-globe"/>
 		<alias name="globe" typedir="actions" target="icon-globe"/>
+		<alias name="gnome-globe" target="icon-globe"/>
 
 	<alias name="preferences-system-network-ldap" target="icon-network-address"/>
 		<alias name="yast-ldap-kerberos" target="icon-network-address"/>
@@ -267,8 +277,8 @@
 		<alias name="gcr-password" target="icon-user-keys"/>
 
 	<alias name="klipper" target="icon-clipboard"/>
-	<alias name="clipman" target="icon-clipboard"/>
-	<alias name="xfce4-clipman-plugin" target="icon-clipboard"/>
+		<alias name="clipman" target="icon-clipboard"/>
+		<alias name="xfce4-clipman-plugin" target="icon-clipboard"/>
 	
 	<alias name="redhat-web-browser" target="icon-web-browser"/>
 		<alias name="internet-web-browser" target="icon-web-browser"/>
@@ -290,14 +300,6 @@
 		<alias name="pidgin" target="icon-instantmessage"/>
 		<alias name="kopete" target="icon-instantmessage"/>
 		<alias name="org.kde.kopete" target="icon-instantmessage"/>
-		<alias name="org.xfce.notification" target="icon-instantmessage"/>
-		<alias name="telepathy-kde" target="icon-instantmessage"/>
-		<alias name="mate-notification-properties" target="icon-instantmessage"/>
-		<alias name="mate-panel-notification-area" target="icon-instantmessage"/>
-		<alias name="preferences-desktop-notification" target="icon-instantmessage"/>
-		<alias name="preferences-desktop-notification-bell" target="icon-instantmessage"/>
-		<alias name="notification" typedir="actions" target="icon-instantmessage"/>
-		<alias name="notifications" typedir="actions" target="icon-instantmessage"/>
 
 	<alias name="redhat-email" target="icon-email"/>
 		<alias name="evolution" target="icon-email"/>
@@ -321,16 +323,14 @@
 	<alias name="redhat-word-processor" target="icon-office-wordprocessor"/>
 		<alias name="gnome-word" target="icon-office-wordprocessor"/>
 		<alias name="kword" target="icon-office-wordprocessor"/>
-		<alias name="kwrite" target="icon-office-wordprocessor"/>
-		<alias name="org.kde.kwrite" target="icon-office-wordprocessor"/>
-		<alias name="kate" target="icon-office-wordprocessor"/>
-		<alias name="org.kde.kate" target="icon-office-wordprocessor"/>
 		<alias name="libreoffice-writer" target="icon-office-wordprocessor"/>
 		<alias name="words" target="icon-office-wordprocessor"/>
 		<alias name="calligrawords" target="icon-office-wordprocessor"/>
 		<alias name="org.kde.calligra.words" target="icon-office-wordprocessor"/>
 		<alias name="kile" target="icon-office-wordprocessor"/>
 		<alias name="org.kde.kile" target="icon-office-wordprocessor"/>
+		<alias name="texstudio" target="icon-office-wordprocessor"/>
+		<alias name="texmaker" target="icon-office-wordprocessor"/>
 
 	<alias name="redhat-presentations" target="icon-office-presentation"/>
 		<alias name="kpresenter" target="icon-office-presentation"/>
@@ -394,21 +394,6 @@
 		<alias name="dragonplayer" target="icon-media"/>
 		<alias name="preferences-desktop-multimedia" target="icon-media"/>
 	
-	<alias name="gnome-terminal" target="icon-terminal"/>
-		<alias name="gnome-color-xterm" target="icon-terminal"/>
-		<alias name="gnome-xterm" target="icon-terminal"/>
-		<alias name="gnome-eterm" target="icon-terminal"/>
-		<alias name="gnome-gemvt" target="icon-terminal"/>
-		<alias name="org.gnome.Terminal" target="icon-terminal"/>
-		<alias name="terminal" target="icon-terminal"/>
-		<alias name="utilities-terminal" target="icon-terminal"/>
-		<alias name="konsole" target="icon-terminal"/>
-		<alias name="yakuake" target="icon-terminal"/>
-		<alias name="org.xfce.terminal" target="icon-terminal"/>
-		<alias name="org.xfce.terminalemulator" target="icon-terminal"/>
-		<alias name="qterminal" target="icon-terminal"/>
-		<alias name="dialog-scripts" typedir="actions" target="icon-terminal"/>
-	
 	<alias name="gnome-monitor" target="icon-systemhealth"/>
 		<alias name="procman" target="icon-systemhealth"/>
 		<alias name="org.xfce.genmon" target="icon-systemhealth"/>
@@ -456,10 +441,13 @@
 		<alias name="kdevelop" target="icon-development"/>
 		<alias name="org.kde.kdevelop" target="icon-development"/>
 		<alias name="package_utilites" target="icon-development"/>
+		<alias name="QtProject-qtcreator" target="icon-development"/>
 		<alias name="applications-development" target="icon-development"/>
 
 	<alias name="gnome-unknown" target="icon-unknown"/>
 		<alias name="ktip" target="icon-unknown"/>
+		<alias name="applications-other" target="icon-unknown"/>
+		<alias name="empty" target="icon-unknown"/>
 	
 	<alias name="gnome-help" target="icon-help"/>
 		<alias name="khelpcenter" target="icon-help"/>
@@ -477,6 +465,7 @@
 		<alias name="baloo" target="icon-search"/>
 		<alias name="kmag" target="icon-search"/>
 		<alias name="system-search" typedir="actions" target="icon-search"/>
+		<alias name="search" typedir="actions" target="icon-search"/>
 		<alias name="find-location" typedir="actions" target="icon-search"/>
 
 	<alias name="gnome-lockscreen" target="icon-security-lock"/>
@@ -491,6 +480,7 @@
 		<alias name="server" typedir="places" target="icon-server"/>
 
 	<alias name="putty" target="icon-text-internet"/>
+		<alias name="links" target="icon-text-internet"/>
 
 	<alias name="gnome-audio2" target="icon-speaker"/>
 		<alias name="noatun" target="icon-speaker"/>
@@ -578,12 +568,15 @@
 
 	<alias name="preferences-other" target="icon-settings"/>
 
-	<alias name="redhat-internet" target="icon-network"/>
-		<alias name="gnome-globe" target="icon-network"/>
-		<alias name="neat-control" target="icon-network"/>
+	<alias name="neat-control" target="icon-network"/>
 		<alias name="kppp" target="icon-network"/>
 		<alias name="package_network" target="icon-network"/>
 		<alias name="network-manager" target="icon-network"/>
+		<alias name="gnome-networktool" target="icon-network"/>
+		<alias name="gnome-modem" target="icon-network"/>
+		<alias name="applications-network" target="icon-network"/>
+		<alias name="network-wired" typedir="devices" target="icon-network"/>
+		<alias name="nm-device-wired" target="icon-network"/>
 
 	<alias name="system-config-securitylevel" target="icon-network-firewall"/>
 		<alias name="firewall-config" target="icon-network-firewall"/>
@@ -630,6 +623,7 @@
 		<alias name="engrampa" target="icon-system-packages"/>
 		<alias name="ark" target="icon-system-packages"/>
 		<alias name="org.kde.ark" target="icon-system-packages"/>
+		<alias name="utilities-file-archiver" target="icon-system-packages"/>
 
 	<alias name="system-config-packages" target="icon-packages"/>
 		<alias name="apper" target="icon-packages"/>
@@ -660,7 +654,6 @@
 		<alias name="org.xfce.filemanager" target="icon-filemanager"/>
 		<alias name="caja" target="icon-filemanager"/>
 		<alias name="org.gnome.Nautilus" target="icon-filemanager"/>
-		<alias name="pcmanfm-qt" target="icon-filemanager"/>
 
 	<alias name="redhat-system-group" target="icon-network-systems"/>
 		<alias name="proxy" target="icon-network-systems"/>
@@ -691,7 +684,6 @@
 	<alias name="gnome-run" target="icon-runapp"/>
 		<alias name="shell-output-logo" target="icon-runapp"/>
 		<alias name="mate-run" target="icon-runapp"/>
-		<alias name="system-run" target="icon-runapp"/>
 		<alias name="krunner" target="icon-runapp"/>
 		<alias name="org.xfce.appfinder" target="icon-runapp"/>
 
@@ -704,6 +696,7 @@
 	<alias name="system-config-services" target="icon-service"/>
 		<alias name="preferences-system-services" target="icon-service"/>
 		<alias name="yast-services-manager" target="icon-service"/>
+		<alias name="services" typedir="actions" target="icon-service"/>
       
 	<alias name="memprof" target="icon-memory-profile"/>
 		<alias name="preferences-devices-cpu" target="icon-memory-profile"/>
@@ -743,16 +736,15 @@
 		<alias name="org.xfce.panel.showdesktop" target="icon-desktop"/>
 		<alias name="org.xfce.xfdesktop" target="icon-desktop"/>
 		<alias name="desktop" typedir="places" target="icon-desktop"/>
+		<alias name="folder-desktop" typedir="places" target="icon-desktop"/>
 		<alias name="user-desktop" typedir="places" target="icon-desktop"/>
 	
 	<alias name="gnome-session" target="icon-applications"/>
-		<alias name="package_system" target="icon-applications"/>
 		<alias name="winprops" target="icon-applications"/>
 		<alias name="mate-session-properties" target="icon-applications"/>
 		<alias name="org.xfce.session" target="icon-applications"/>
 		<alias name="ksmserver" target="icon-applications"/>
 		<alias name="applications-all" target="icon-applications"/>
-		<alias name="applications-other" target="icon-applications"/>
 		<alias name="application-menu" typedir="actions" target="icon-applications"/>
 		<alias name="gnome-applications" target="icon-applications"/>
 
@@ -798,7 +790,7 @@
 		<alias name="kamoso" target="icon-camera"/>
 		<alias name="org.kde.kamoso" target="icon-camera"/>
 
-	<alias name="unused-db-user" target="icon-db-user"/>
+	<alias name="akonadi" target="icon-db-user"/>
 
 	<alias name="preferences-devices-tree" target="icon-explore-tree"/>
 		<alias name="yast-device-tree" target="icon-explore-tree"/>
@@ -810,10 +802,11 @@
 
 	<alias name="gnome-settings-keybindings" target="icon-keyboard-shortcuts"/>
 		<alias name="preferences-desktop-keyboard-shortcut" target="icon-keyboard-shortcuts"/>
+		<alias name="configure_shortcuts" typedir="actions" target="icon-keyboard-shortcuts"/>
+		<alias name="configure-shortcuts" typedir="actions" target="icon-keyboard-shortcuts"/>
 
 	<alias name="gnome-settings-background" target="icon-background-picture"/>
 		<alias name="preferences-desktop-wallpaper" target="icon-background-picture"/>
-		<alias name="viewimage" typedir="actions" target="icon-background-picture"/>
 
 	<alias name="system-config-boot" target="icon-computer-restart"/>
 		<alias name="preferences-system-startup" target="icon-computer-restart"/>
@@ -829,11 +822,14 @@
 		<alias name="preferences-desktop-filetype-association" target="icon-mime-types"/>
 
 	<alias name="gnome-settings-ui-behavior" target="icon-menus-toolbars"/>
+		<alias name="configure_toolbars" typedir="actions" target="icon-menus-toolbars"/>
+		<alias name="configure-toolbars" typedir="actions" target="icon-menus-toolbars"/>
 
 	<alias name="mate-panel-workspace-switcher" target="icon-resize-screen"/>
 		<alias name="org.xfce.panel.pager" target="icon-resize-screen"/>
 		<alias name="org.xfce.workspaces" target="icon-resize-screen"/>
 		<alias name="preferences-desktop-virtual" target="icon-resize-screen"/>
+		<alias name="virtual-desktops" typedir="actions" target="icon-resize-screen"/>
 
 	<alias name="gnome-settings-accessibility-technologies" target="icon-accessibility-technologies"/>
 		<alias name="kaccess" target="icon-accessibility-technologies"/>
@@ -854,6 +850,7 @@
 	<alias name="gucharmap" target="icon-character-map"/>
 		<alias name="accessories-character-map" target="icon-character-map"/>
 		<alias name="org.gnome.Tecla" target="icon-character-map"/>
+		<alias name="character-set" typedir="actions" target="icon-character-map"/>
 
 	<alias name="disks" target="icon-disks"/>
 		<alias name="preferences-system-disks" target="icon-disks"/>
@@ -872,7 +869,13 @@
 		<alias name="discord" target="icon-groupchat"/>
 		<alias name="konversation" target="icon-groupchat"/>
 		<alias name="org.kde.konversation" target="icon-groupchat"/>
-		<alias name="org.kde.neochat" target="icon-instantmessage"/>
+		<alias name="org.kde.neochat" target="icon-groupchat"/>
+		<alias name="kvirc" target="icon-groupchat"/>
+		<alias name="quassel" target="icon-groupchat"/>
+		<alias name="nheko" target="icon-groupchat"/>
+		<alias name="org.gnome.Polari" target="icon-groupchat"/>
+		<alias name="org.gnome.Polari.Devel" target="icon-groupchat"/>
+		<alias name="org.gnome.Fractal" target="icon-groupchat"/>
 
 	<alias name="neat" target="icon-network-wizard"/>
 		<alias name="preferences-system-network" target="icon-network-wizard"/>
@@ -887,4 +890,53 @@
 		<alias name="media-write-cd" typedir="devices" target="icon-cd-burn"/>
 		<alias name="media-write-dvd" typedir="devices" target="icon-cd-burn"/>
 		<alias name="stock_xfburn" typedir="devices" target="icon-cd-burn"/>
+
+	<alias name="gnome-terminal" target="icon-terminal-shell"/>
+		<alias name="gnome-eterm" target="icon-terminal-shell"/>
+		<alias name="gnome-gemvt" target="icon-terminal-shell"/>
+		<alias name="org.gnome.Terminal" target="icon-terminal-shell"/>
+		<alias name="terminal" target="icon-terminal-shell"/>
+		<alias name="utilities-terminal" target="icon-terminal-shell"/>
+		<alias name="yakuake" target="icon-terminal-shell"/>
+		<alias name="org.xfce.terminal" target="icon-terminal-shell"/>
+		<alias name="org.xfce.terminalemulator" target="icon-terminal-shell"/>
+		<alias name="qterminal" target="icon-terminal-shell"/>
+		<alias name="konsole" target="icon-terminal-shell"/>
+
+	<alias name="gnome-color-xterm" target="icon-terminal-x"/>
+		<alias name="gnome-xterm" target="icon-terminal-x"/>
+		<alias name="xterm" target="icon-terminal-x"/>
+
+	<alias name="okular" target="icon-document-viewer"/>
+		<alias name="org.kde.okular" target="icon-document-viewer"/>
+		<alias name="org.gnome.Papers" target="icon-document-viewer"/>
+		<alias name="org.gnome.Evince" target="icon-document-viewer"/>
+		<alias name="atril" target="icon-document-viewer"/>
+		<alias name="xreader" target="icon-document-viewer"/>
+		<alias name="qpdfview" target="icon-document-viewer"/>
+
+	<alias name="gwenview" target="icon-image-viewer"/>
+		<alias name="org.kde.gwenview" target="icon-image-viewer"/>
+		<alias name="eom" target="icon-image-viewer"/>
+		<alias name="org.gnome.Loupe" target="icon-image-viewer"/>
+		<alias name="org.gnome.eog" target="icon-image-viewer"/>
+		<alias name="org.gnome.eog.Devel" target="icon-image-viewer"/>
+		<alias name="org.xfce.ristretto" target="icon-image-viewer"/>
+
+	<alias name="wayland" target="icon-wayland"/>
+		<alias name="org.kde.xwaylandvideobridge" target="icon-wayland"/>
+
+	<alias name="org.xfce.notification" target="icon-notification"/>
+		<alias name="telepathy-kde" target="icon-notification"/>
+		<alias name="mate-notification-properties" target="icon-notification"/>
+		<alias name="mate-panel-notification-area" target="icon-notification"/>
+		<alias name="preferences-desktop-notification" target="icon-notification"/>
+		<alias name="preferences-desktop-notification-bell" target="icon-notification"/>
+		<alias name="notification" typedir="actions" target="icon-notification"/>
+		<alias name="notifications" typedir="actions" target="icon-notification"/>
+
+	<alias name="okteta" target="icon-hex-editor"/>
+		<alias name="org.kde.okteta" target="icon-hex-editor"/>
+		<alias name="org.gnome.GHex" target="icon-hex-editor"/>
+		<alias name="org.gnome.GHex.Devel" target="icon-hex-editor"/>
 </theme>

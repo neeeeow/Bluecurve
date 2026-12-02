@@ -43,12 +43,10 @@
 	<alias name="user-bookmarks" target="folder-bookmark"/>
 	<alias name="folder-cloud" target="folder-html"/>
 	<alias name="folder-dropbox" target="folder-html"/>
-	<alias name="folder-cloud" target="folder-html"/>
 	<alias name="folder_html" target="folder-html"/>
 	<alias name="folder-gdrive" target="folder-html"/>
 	<alias name="folder-onedrive" target="folder-html"/>
 	<alias name="folder-owncloud" target="folder-html"/>
-	<alias name="folder-remote" target="folder-html"/>
 	<alias name="folder-development" target="folder-build"/>
 	<alias name="folder-download" target="folder-downloads"/>
 	<alias name="favorites" target="folder-favorites"/>
