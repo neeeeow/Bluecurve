@@ -222,6 +222,8 @@
 		<alias name="cdrom_unmount" target="cd"/>
 		<alias name="cdwriter_mount" target="cd"/>
 		<alias name="cdwriter_unmount" target="cd"/>
+		<alias name="application-x-raw-disk-image" target="cd"/>
+		<alias name="application-x-cue" target="cd"/>
 		<alias name="gripicon" typedir="apps" target="cd"/>
 		<alias name="application-x-cd-image" target="cd"/>
 		<alias name="media-optical" typedir="devices" target="cd"/>
@@ -303,6 +305,13 @@
 		<alias name="application-zip" target="archive"/>
 		<alias name="application-vnd.appimage" target="archive"/>
 		<alias name="application-vnd.flatpak.ref" target="archive"/>
+		<alias name="application-vnd.rar" target="archive"/>
+		<alias name="application-x-ace" target="archive"/>
+		<alias name="application-x-ar" target="archive"/>
+		<alias name="application-x-arc" target="archive"/>
+		<alias name="application-x-tzo" target="archive"/>
+		<alias name="application-x-xz-pkg" target="archive"/>
+		<alias name="application-x-zoo" target="archive"/>
 
 	<alias name="gnome-rpm" target="rpm"/>
 		<alias name="gnome-mime-application-x-rpm" target="rpm"/>
@@ -378,6 +387,7 @@
 		<alias name="text-rdf+xml" target="file-xml"/>
 		<alias name="application-xslt+xml" target="file-xml"/>
 		<alias name="application-json" target="file-xml"/>
+		<alias name="application-xsd" target="file-xml"/>
 
 	<alias name="gnome-mime-application-x-gnome-app-info" target="file-info"/>
 		<alias name="gnome-mime-text-x-copying" target="file-info"/>
@@ -420,7 +430,6 @@
 		<alias name="document" target="file"/>
 		<alias name="document2" target="file"/>
 		<alias name="misc_doc" target="file"/>
-		<alias name="mime_empty" target="file"/>
 		<alias name="gettext" target="file"/>
 		<alias name="gf" target="file"/>
 		<alias name="kugardata" target="file"/>
@@ -485,6 +494,10 @@
 		<alias name="gnome-mime-application-object-file" target="file-executable"/>
 		<alias name="gnome-mime-application-x-object" target="file-executable"/>
 		<alias name="gnome-library" target="file-executable"/>
+		<alias name="gnome-mime-text-x-sh" target="file-executable"/>
+		<alias name="gnome-mime-text-x-csh" target="file-executable"/>
+		<alias name="gnome-mime-text-x-zsh" target="file-executable"/>
+		<alias name="gnome-mime-text-x-ksh" target="file-executable"/>
 		<alias name="binary" target="file-executable"/>
 		<alias name="binary2" target="file-executable"/>
 		<alias name="gnome-ccmime" target="file-executable"/>
@@ -497,6 +510,8 @@
 		<alias name="text-x-zsh" target="file-executable"/>
 		<alias name="text-x-ksh" target="file-executable"/>
 		<alias name="text-x-script" target="file-executable"/>
+		<alias name="text-x-shellscript" target="file-executable"/>
+		<alias name="application-x-awk" target="file-executable"/>
 
 	<alias name="gnome-wordprocessor" target="file-wordprocessor"/>
 		<alias name="gnome-mime-application-rtf" target="file-wordprocessor"/>
@@ -584,10 +599,6 @@
 
 	<alias name="gnome-mime-application-x-executable-binary" target="file-launcher"/>
 		<alias name="gnome-mime-application-x-executable" target="file-launcher"/>
-		<alias name="gnome-mime-text-x-sh" target="file-launcher"/>
-		<alias name="gnome-mime-text-x-csh" target="file-launcher"/>
-		<alias name="gnome-mime-text-x-zsh" target="file-launcher"/>
-		<alias name="gnome-mime-text-x-ksh" target="file-launcher"/>
 		<alias name="gnome-mime-application-x-shellscript" target="file-launcher"/>
 		<alias name="gnome-fs-executable" typedir="places" target="file-launcher"/>
 		<alias name="exec" typedir="places" target="file-launcher"/>
@@ -656,6 +667,7 @@
 		<alias name="application-octet-stream" target="file-generic"/>
 		<alias name="application-x-zerosize" target="file-generic"/>
 		<alias name="none" target="file-generic"/>
+		<alias name="mime_empty" target="file-generic"/>
 
 	<alias name="gnome-mime-text-devel" target="file-devel"/>
 		<alias name="gnome-mime-text-x-makefile" target="file-devel"/>
@@ -883,8 +895,12 @@
 
 	<alias name="gnome-mime-audio-x-mp3" target="file-audio-mp3"/>
 		<alias name="gnome-mime-audio-mpeg" target="file-audio-mp3"/>
+		<alias name="audio-x-mp2" target="file-audio-mp3"/>
+		<alias name="audio-mp2" target="file-audio-mp3"/>
 		<alias name="audio-x-mp3" target="file-audio-mp3"/>
 		<alias name="audio-mp3" target="file-audio-mp3"/>
+		<alias name="audio-x-mp4" target="file-audio-mp3"/>
+		<alias name="audio-mp4" target="file-audio-mp3"/>
 		<alias name="audio-x-mpeg" target="file-audio-mp3"/>
 		<alias name="audio-mpeg" target="file-audio-mp3"/>
 

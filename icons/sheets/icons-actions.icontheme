@@ -441,8 +441,6 @@
 	<alias name="mail-attachment" target="stock-attach"/>
 	<alias name="mail-forward-attachment" target="stock-attach"/>
 	<alias name="document-edit-verify" target="stock-find"/>
-	<alias name="document-preview" target="stock-find"/>
-	<alias name="preview" target="stock-find"/>
 	<alias name="delete" target="stock-delete"/>
 	<alias name="usermenu-delete" target="stock-delete"/>
 	<alias name="mail-deleted" target="stock-delete"/>
@@ -594,6 +592,16 @@
 	<alias name="view-process-all-tree" target="stock-view-tree"/>
 	<alias name="view-list-text" target="stock-text-generic"/>
 	<alias name="x-shape-text" target="stock-text-generic"/>
+	<alias name="document-close" target="stock-document-close"/>
+	<alias name="document-save-as-template" target="stock-save-special"/>
+	<alias name="download-later" target="stock-download-later"/>
+	<alias name="mail-download-later" target="stock-download-later"/>
+	<alias name="cloud-download" target="stock-download-internet"/>
+	<alias name="special_paste" target="stock-paste-special"/>
+	<alias name="unlock" target="stock-unlock"/>
+	<alias name="love" target="stock-heart"/>
+	<alias name="donate" target="stock-heart"/>
+	<alias name="help-donate" target="stock-heart"/>
 
 	<!-- XFCE actions -->
 	<alias name="xfsm-shutdown" target="stock-disconnect"/>

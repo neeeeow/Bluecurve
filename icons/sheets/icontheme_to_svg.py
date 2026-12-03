@@ -27,14 +27,15 @@ Key features:
         or blends over transparent/semi-transparent backdrops) are solved via
         the exact Normal-blend equivalent layer theorem using a lockstep
         high-resolution Cairo canvas and embedded as tight, lossless PNG crops.
-  - Slicing & pruning:
-      * Converts each .ai sheet once into a structured scene graph with exact
-        bounding boxes, then slices every icon cell in parallel, discarding all
-        off-cell geometry, cropping/trimming images to visible pixels, shifting
-        all coordinates into clean [0, size] x [0, size] local space, and
-        pruning all unreferenced <defs> (gradients and masks).
-      * Creates relative symlinks for all <alias> entries defined in .icontheme
-        (both same-typedir and cross-typedir e.g. ../apps/icon-foo.svg).
+      * Sheets with no non-Normal blend modes skip Cairo rendering entirely.
+  - Fast slicing & pruning:
+      * Converts each .ai sheet once into a spatially indexed scene graph,
+        then slices every icon cell in parallel: discards elements whose
+        geometric centre lies outside the cell, crops/trims images to visible
+        pixels, shifts coordinates into [0, size] x [0, size], and prunes
+        unreferenced <defs>.
+      * Creates relative symlinks for <alias> entries (respecting index.theme
+        Directories= if index.theme is present in the output directory).
 """
 
 from __future__ import annotations
@@ -47,13 +48,14 @@ os.environ["PYTHONDONTWRITEBYTECODE"] = "1"
 
 import argparse
 import base64
-import copy
 import hashlib
 import io
 import math
+import multiprocessing
 import re
 import time
 import zlib
+from collections import defaultdict
 from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor, as_completed
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -70,32 +72,39 @@ from PIL import Image
 # Formatting & Math Helpers
 # ---------------------------------------------------------------------------
 
+_FMT_EPS = (0.5, 0.05, 0.005, 0.0005, 0.00005, 0.000005)
+
+
 def fmt(v: float, prec: int = 3) -> str:
     """Format a float compactly without trailing zeros or '-0'."""
-    if abs(v) < 10 ** (-(prec + 1)):
+    if prec == 3:
+        if -0.0005 < v < 0.0005:
+            return "0"
+        s = f"{v:.3f}".rstrip("0")
+        return s[:-1] if s[-1] == "." else s
+    if -_FMT_EPS[prec] < v < _FMT_EPS[prec]:
         return "0"
     s = f"{v:.{prec}f}"
     if "." in s:
         s = s.rstrip("0").rstrip(".")
-    if s == "-0":
-        return "0"
-    return s
+    return "0" if s == "-0" else s
 
 
 def rgb_to_hex(r: float, g: float, b: float) -> str:
-    ri = max(0, min(255, int(round(r * 255.0))))
-    gi = max(0, min(255, int(round(g * 255.0))))
-    bi = max(0, min(255, int(round(b * 255.0))))
+    ri = max(0, min(255, round(r * 255.0)))
+    gi = max(0, min(255, round(g * 255.0)))
+    bi = max(0, min(255, round(b * 255.0)))
     if (ri >> 4) == (ri & 0xF) and (gi >> 4) == (gi & 0xF) and (bi >> 4) == (bi & 0xF):
         return f"#{ri & 0xF:x}{gi & 0xF:x}{bi & 0xF:x}"
     return f"#{ri:02x}{gi:02x}{bi:02x}"
 
 
 def cmyk_to_rgb(c: float, m: float, y: float, k: float) -> Tuple[float, float, float]:
-    r = 1.0 - min(1.0, c + k)
-    g = 1.0 - min(1.0, m + k)
-    b = 1.0 - min(1.0, y + k)
-    return (max(0.0, min(1.0, r)), max(0.0, min(1.0, g)), max(0.0, min(1.0, b)))
+    return (
+        max(0.0, min(1.0, 1.0 - min(1.0, c + k))),
+        max(0.0, min(1.0, 1.0 - min(1.0, m + k))),
+        max(0.0, min(1.0, 1.0 - min(1.0, y + k))),
+    )
 
 
 def mat_mul(m1: Tuple[float, ...], m2: Tuple[float, ...]) -> Tuple[float, float, float, float, float, float]:
@@ -139,7 +148,6 @@ def bbox_center_in_box(
     a: Optional[Tuple[float, float, float, float]],
     box: Tuple[float, float, float, float],
 ) -> bool:
-    """Return True iff the geometric centre of bbox `a` lies inside `box`."""
     if a is None:
         return False
     cx = 0.5 * (a[0] + a[2])
@@ -153,13 +161,11 @@ def bbox_intersect(
 ) -> Optional[Tuple[float, float, float, float]]:
     if a is None or b is None:
         return None
-    x0 = max(a[0], b[0])
-    y0 = max(a[1], b[1])
-    x1 = min(a[2], b[2])
-    y1 = min(a[3], b[3])
-    if x1 <= x0 or y1 <= y0:
-        return None
-    return (x0, y0, x1, y1)
+    x0 = a[0] if a[0] > b[0] else b[0]
+    y0 = a[1] if a[1] > b[1] else b[1]
+    x1 = a[2] if a[2] < b[2] else b[2]
+    y1 = a[3] if a[3] < b[3] else b[3]
+    return (x0, y0, x1, y1) if (x1 > x0 and y1 > y0) else None
 
 
 def bbox_union(
@@ -170,32 +176,49 @@ def bbox_union(
         return b
     if b is None:
         return a
-    return (min(a[0], b[0]), min(a[1], b[1]), max(a[2], b[2]), max(a[3], b[3]))
+    return (
+        a[0] if a[0] < b[0] else b[0],
+        a[1] if a[1] < b[1] else b[1],
+        a[2] if a[2] > b[2] else b[2],
+        a[3] if a[3] > b[3] else b[3],
+    )
 
 
 def cmds_to_svg_d(cmds: List[Tuple[Any, ...]], dx: float = 0.0, dy: float = 0.0) -> str:
     """Serialize SVG-space path commands into compact 'd' string, shifted by (-dx, -dy)."""
     parts: List[str] = []
+    append = parts.append
     prev_op = ""
     for cmd in cmds:
         op = cmd[0]
         if op == "M":
-            parts.append(f"M{fmt(cmd[1] - dx)} {fmt(cmd[2] - dy)}")
+            x = cmd[1] - dx
+            y = cmd[2] - dy
+            sx = "0" if -0.0005 < x < 0.0005 else f"{x:.3f}".rstrip("0").rstrip(".")
+            sy = "0" if -0.0005 < y < 0.0005 else f"{y:.3f}".rstrip("0").rstrip(".")
+            append(f"M{sx} {sy}")
             prev_op = "M"
         elif op == "L":
-            prefix = " " if prev_op == "L" else "L"
-            parts.append(f"{prefix}{fmt(cmd[1] - dx)} {fmt(cmd[2] - dy)}")
+            x = cmd[1] - dx
+            y = cmd[2] - dy
+            sx = "0" if -0.0005 < x < 0.0005 else f"{x:.3f}".rstrip("0").rstrip(".")
+            sy = "0" if -0.0005 < y < 0.0005 else f"{y:.3f}".rstrip("0").rstrip(".")
+            append(f"{' ' if prev_op == 'L' else 'L'}{sx} {sy}")
             prev_op = "L"
         elif op == "C":
-            prefix = " " if prev_op == "C" else "C"
-            parts.append(
-                f"{prefix}{fmt(cmd[1] - dx)} {fmt(cmd[2] - dy)} "
-                f"{fmt(cmd[3] - dx)} {fmt(cmd[4] - dy)} "
-                f"{fmt(cmd[5] - dx)} {fmt(cmd[6] - dy)}"
-            )
+            x1 = cmd[1] - dx; y1 = cmd[2] - dy
+            x2 = cmd[3] - dx; y2 = cmd[4] - dy
+            x3 = cmd[5] - dx; y3 = cmd[6] - dy
+            sx1 = "0" if -0.0005 < x1 < 0.0005 else f"{x1:.3f}".rstrip("0").rstrip(".")
+            sy1 = "0" if -0.0005 < y1 < 0.0005 else f"{y1:.3f}".rstrip("0").rstrip(".")
+            sx2 = "0" if -0.0005 < x2 < 0.0005 else f"{x2:.3f}".rstrip("0").rstrip(".")
+            sy2 = "0" if -0.0005 < y2 < 0.0005 else f"{y2:.3f}".rstrip("0").rstrip(".")
+            sx3 = "0" if -0.0005 < x3 < 0.0005 else f"{x3:.3f}".rstrip("0").rstrip(".")
+            sy3 = "0" if -0.0005 < y3 < 0.0005 else f"{y3:.3f}".rstrip("0").rstrip(".")
+            append(f"{' ' if prev_op == 'C' else 'C'}{sx1} {sy1} {sx2} {sy2} {sx3} {sy3}")
             prev_op = "C"
         elif op == "Z":
-            parts.append("Z")
+            append("Z")
             prev_op = "Z"
     return "".join(parts)
 
@@ -220,22 +243,23 @@ class PDFName(str):
 
 
 class PDFStream:
-    __slots__ = ("dict", "raw", "_decoded")
+    __slots__ = ("dict", "raw", "_decoded", "_ops")
 
     def __init__(self, d: Dict[str, Any], raw: bytes):
         self.dict = d
         self.raw = raw
         self._decoded: Optional[bytes] = None
+        self._ops: Optional[List[Tuple[str, List[Any]]]] = None
 
     def get_data(self, pdf: "PDFDocument") -> bytes:
         if self._decoded is not None:
             return self._decoded
         data = self.raw
         flt = pdf.resolve(self.dict.get("Filter"))
-        parms = pdf.resolve(self.dict.get("DecodeParms"))
         if flt is None:
             self._decoded = data
             return data
+        parms = pdf.resolve(self.dict.get("DecodeParms"))
         filters = flt if isinstance(flt, list) else [flt]
         parms_list = parms if isinstance(parms, list) else [parms] * len(filters)
         for f, p in zip(filters, parms_list):
@@ -244,43 +268,49 @@ class PDFStream:
                 data = _flate_decode(data, pdf.resolve(p))
             elif fname in ("ASCIIHexDecode", "AHx"):
                 cleaned = re.sub(rb"\s+", b"", data).rstrip(b">")
-                if len(cleaned) % 2 == 1:
+                if len(cleaned) & 1:
                     cleaned += b"0"
                 data = bytes.fromhex(cleaned.decode("ascii"))
             elif fname in ("ASCII85Decode", "A85"):
                 data = base64.a85decode(data, adobe=True)
-            elif fname in ("DCTDecode", "DCT"):
-                pass
         self._decoded = data
         return data
+
+    def get_ops(self, pdf: "PDFDocument") -> List[Tuple[str, List[Any]]]:
+        if self._ops is None:
+            self._ops = tokenize_content_stream(self.get_data(pdf))
+        return self._ops
 
 
 def _flate_decode(raw: bytes, parms: Optional[Dict[str, Any]] = None) -> bytes:
     try:
         out = zlib.decompress(raw)
     except zlib.error:
+        # Adobe PDF library occasionally writes streams with a bad Adler-32 checksum.
         try:
-            d = zlib.decompressobj()
-            out = d.decompress(raw)
+            out = zlib.decompressobj().decompress(raw)
         except zlib.error:
             try:
-                d = zlib.decompressobj(-zlib.MAX_WBITS)
-                out = d.decompress(raw)
+                out = zlib.decompressobj(-zlib.MAX_WBITS).decompress(raw)
             except zlib.error:
                 out = raw
 
     if isinstance(parms, dict):
         predictor = int(parms.get("Predictor", 1))
         if predictor >= 10:
-            colors = int(parms.get("Colors", 1))
-            bpc = int(parms.get("BitsPerComponent", 8))
-            columns = int(parms.get("Columns", 1))
-            out = _undo_png_predictor(out, colors, bpc, columns)
+            out = _undo_png_predictor(
+                out,
+                int(parms.get("Colors", 1)),
+                int(parms.get("BitsPerComponent", 8)),
+                int(parms.get("Columns", 1)),
+            )
         elif predictor == 2:
-            colors = int(parms.get("Colors", 1))
-            bpc = int(parms.get("BitsPerComponent", 8))
-            columns = int(parms.get("Columns", 1))
-            out = _undo_tiff_predictor(out, colors, bpc, columns)
+            out = _undo_tiff_predictor(
+                out,
+                int(parms.get("Colors", 1)),
+                int(parms.get("BitsPerComponent", 8)),
+                int(parms.get("Columns", 1)),
+            )
     return out
 
 
@@ -306,8 +336,7 @@ def _undo_png_predictor(data: bytes, colors: int, bpc: int, columns: int) -> byt
         elif ftype == 3:
             for i in range(row_bytes):
                 a = row[i - bpp] if i >= bpp else 0
-                b = prev[i]
-                row[i] = (row[i] + ((a + b) >> 1)) & 0xFF
+                row[i] = (row[i] + ((a + prev[i]) >> 1)) & 0xFF
         elif ftype == 4:
             for i in range(row_bytes):
                 a = row[i - bpp] if i >= bpp else 0
@@ -335,10 +364,19 @@ def _undo_tiff_predictor(data: bytes, colors: int, bpc: int, columns: int) -> by
     return bytes(out)
 
 
-_DELIMS = set(b" \t\r\n\f\x00()<>[]{}/%")
+_DELIMS = frozenset(b" \t\r\n\f\x00()<>[]{}/%")
+_NAME_HEX_RE = re.compile(rb"#([0-9A-Fa-f]{2})")
+
+
+def _decode_pdf_name(raw: bytes) -> PDFName:
+    if b"#" in raw:
+        raw = _NAME_HEX_RE.sub(lambda m: bytes([int(m.group(1), 16)]), raw)
+    return PDFName(raw.decode("latin1"))
 
 
 class PDFTokenizer:
+    __slots__ = ("data", "n", "pos")
+
     def __init__(self, data: bytes, pos: int = 0):
         self.data = data
         self.n = len(data)
@@ -362,7 +400,7 @@ class PDFTokenizer:
                 elif cr == -1:
                     p = nl + 1
                 else:
-                    p = min(nl, cr) + 1
+                    p = (nl if nl < cr else cr) + 1
             else:
                 break
         self.pos = p
@@ -422,7 +460,8 @@ class PDFTokenizer:
         if start >= n:
             return None
         p = start
-        while p < n and d[p] not in _DELIMS:
+        delims = _DELIMS
+        while p < n and d[p] not in delims:
             p += 1
         self.pos = p
         return d[start:p]
@@ -431,20 +470,13 @@ class PDFTokenizer:
         self.pos += 1
         d = self.data
         n = self.n
-        out = bytearray()
-        p = self.pos
-        while p < n and d[p] not in _DELIMS:
-            if d[p] == 35 and p + 2 < n:
-                try:
-                    out.append(int(d[p + 1: p + 3], 16))
-                    p += 3
-                    continue
-                except ValueError:
-                    pass
-            out.append(d[p])
+        start = self.pos
+        p = start
+        delims = _DELIMS
+        while p < n and d[p] not in delims:
             p += 1
         self.pos = p
-        return PDFName(out.decode("latin1"))
+        return _decode_pdf_name(d[start:p])
 
     def read_literal_string(self) -> bytes:
         self.pos += 1
@@ -502,7 +534,7 @@ class PDFTokenizer:
             end = self.n
         raw = re.sub(rb"\s+", b"", self.data[self.pos:end])
         self.pos = min(self.n, end + 1)
-        if len(raw) % 2 == 1:
+        if len(raw) & 1:
             raw += b"0"
         try:
             return bytes.fromhex(raw.decode("ascii"))
@@ -535,8 +567,7 @@ class PDFTokenizer:
             key = self.read_object()
             if key is None:
                 break
-            val = self.read_object()
-            res[str(key)] = val
+            res[str(key)] = self.read_object()
         return res
 
 
@@ -553,22 +584,175 @@ def _is_number_bytes(tok: bytes) -> bool:
         return False
 
 
+# Fast C-level regex scanner for PDF content streams
+_CS_TOKEN_RE = re.compile(
+    rb"([+-]?(?:\d+\.\d*|\.\d+|\d+[eE][+-]?\d+)(?:[eE][+-]?\d+)?)(?=[\s()<>[\]{}/%]|$)"  # 1: float
+    rb"|([+-]?\d+)(?=[\s()<>[\]{}/%]|$)"       # 2: int
+    rb"|([A-Za-z*'\"][^\s()<>[\]{}/%]*)"       # 3: operator / keyword
+    rb"|/([^\s()<>[\]{}/%]*)"                  # 4: name
+    rb"|(<<|<|\[|\()"                          # 5: complex literal/container
+    rb"|%[^\r\n]*"                             # comment (lastindex is None)
+    rb"|([^\s()<>[\]{}/%]+)"                   # 6: fallback operator
+)
+
+_OP_STR_CACHE: Dict[bytes, str] = {
+    b: b.decode("latin1")
+    for b in (
+        b"m", b"l", b"c", b"v", b"y", b"h", b"re", b"f", b"F", b"f*",
+        b"S", b"s", b"B", b"B*", b"b", b"b*", b"n", b"W", b"W*",
+        b"q", b"Q", b"cm", b"w", b"J", b"j", b"M", b"d", b"gs",
+        b"rg", b"RG", b"g", b"G", b"k", b"K", b"cs", b"CS", b"sc", b"SC",
+        b"scn", b"SCN", b"sh", b"Do", b"BT", b"ET", b"Tf", b"Tm", b"Td",
+        b"TD", b"T*", b"Tj", b"TJ", b"Tc", b"Tw", b"Tz", b"TL", b"Tr", b"Ts",
+        b"BMC", b"BDC", b"EMC", b"MP", b"DP", b"ri", b"i",
+    )
+}
+
+
+def _tokenize_content_stream_regex(data: bytes) -> List[Tuple[str, List[Any]]]:
+    """Full PDF content stream tokenizer (handles strings, dicts, arrays, comments, inline images)."""
+    ops: List[Tuple[str, List[Any]]] = []
+    stack: List[Any] = []
+    n = len(data)
+    pos = 0
+    _finditer = _CS_TOKEN_RE.finditer
+    _ops_append = ops.append
+    _op_get = _OP_STR_CACHE.get
+
+    while pos < n:
+        for m in _finditer(data, pos):
+            idx = m.lastindex
+            if idx == 1:
+                stack.append(float(m.group(1)))
+            elif idx == 2:
+                stack.append(int(m.group(2)))
+            elif idx == 3 or idx == 6:
+                op_b = m.group(idx)
+                op_s = _op_get(op_b)
+                if op_s is not None:
+                    _ops_append((op_s, stack))
+                    stack = []
+                elif op_b == b"true":
+                    stack.append(True)
+                elif op_b == b"false":
+                    stack.append(False)
+                elif op_b == b"null":
+                    stack.append(None)
+                elif op_b == b"BI":
+                    end_ei = data.find(b"EI", m.end())
+                    pos = end_ei + 2 if end_ei != -1 else n
+                    stack.clear()
+                    break
+                else:
+                    op_s = op_b.decode("latin1")
+                    _OP_STR_CACHE[op_b] = op_s
+                    _ops_append((op_s, stack))
+                    stack = []
+            elif idx == 4:
+                stack.append(_decode_pdf_name(m.group(4)))
+            elif idx == 5:
+                delim_b = m.group(5)
+                tok = PDFTokenizer(data, m.start())
+                if delim_b == b"[":
+                    stack.append(tok.read_array())
+                elif delim_b == b"(":
+                    stack.append(tok.read_literal_string())
+                elif delim_b == b"<<":
+                    stack.append(tok.read_dict())
+                else:
+                    stack.append(tok.read_hex_string())
+                pos = tok.pos
+                break
+        else:
+            break
+
+    return ops
+
+
+def tokenize_content_stream(data: bytes) -> List[Tuple[str, List[Any]]]:
+    """Fast content stream tokenizer with C-level split() path for delimiter-free streams."""
+    if (
+        b"(" not in data
+        and b"<" not in data
+        and b"%" not in data
+        and b"{" not in data
+        and b"}" not in data
+        and b")" not in data
+        and b">" not in data
+    ):
+        has_brack = b"[" in data or b"]" in data
+        if not has_brack or (data.count(b"[]") == data.count(b"[") == data.count(b"]")):
+            raw_data = data
+            if has_brack:
+                data = data.replace(b"[]", b" [] ")
+            if b"/" in data:
+                data = data.replace(b"/", b" /")
+
+            ops: List[Tuple[str, List[Any]]] = []
+            stack: List[Any] = []
+            ops_append = ops.append
+            s_append = stack.append
+            op_get = _OP_STR_CACHE.get
+            _float = float
+            _decode = _decode_pdf_name
+
+            for tok in data.split():
+                op_s = op_get(tok)
+                if op_s is not None:
+                    ops_append((op_s, stack))
+                    stack = []
+                    s_append = stack.append
+                elif tok[0] == 47:
+                    s_append(_decode(tok[1:]))
+                elif tok == b"[]":
+                    s_append([])
+                else:
+                    try:
+                        s_append(_float(tok))
+                    except ValueError:
+                        if tok == b"true":
+                            s_append(True)
+                        elif tok == b"false":
+                            s_append(False)
+                        elif tok == b"null":
+                            s_append(None)
+                        elif tok == b"BI":
+                            return _tokenize_content_stream_regex(raw_data)
+                        else:
+                            op_s = tok.decode("latin1")
+                            _OP_STR_CACHE[tok] = op_s
+                            ops_append((op_s, stack))
+                            stack = []
+                            s_append = stack.append
+            return ops
+
+    return _tokenize_content_stream_regex(data)
+
+
+_OBJ_HDR_RE = re.compile(rb"(?:^|[\r\n])(\d+)\s+(\d+)\s+obj(?:\s|<<|\[|/|\(|<|%)")
+_BM_NON_NORMAL_RE = re.compile(rb"/BM\s*/(?!Normal\b|Compatible\b)[A-Za-z]+")
+
+
 class PDFDocument:
     def __init__(self, path: str | Path):
         self.data = Path(path).read_bytes()
         self._obj_offsets: Dict[int, int] = {}
         self._cache: Dict[int, Any] = {}
+        self._stops_cache: Dict[Tuple[int, str], List[Tuple[float, Tuple[float, float, float]]]] = {}
+        self._has_non_normal_blends: Optional[bool] = None
         self._index_objects()
 
     def _index_objects(self) -> None:
-        for m in re.finditer(rb"(?:^|[\r\n])(\d+)\s+(\d+)\s+obj(?:\s|<<|\[|/|\(|<|%)", self.data):
-            num = int(m.group(1))
-            obj_kw = self.data.find(b"obj", m.start())
-            self._obj_offsets[num] = obj_kw + 3
-        for num in list(self._obj_offsets.keys()):
-            obj = self.get_object(num)
-            if isinstance(obj, PDFStream) and obj.dict.get("Type") == "ObjStm":
-                self._unpack_objstm(obj)
+        data = self.data
+        offsets = self._obj_offsets
+        for m in _OBJ_HDR_RE.finditer(data):
+            offsets[int(m.group(1))] = data.find(b"obj", m.start()) + 3
+        if b"/ObjStm" in data:
+            for num, off in list(offsets.items()):
+                if b"/ObjStm" in data[off: off + 512]:
+                    obj = self.get_object(num)
+                    if isinstance(obj, PDFStream) and obj.dict.get("Type") == "ObjStm":
+                        self._unpack_objstm(obj)
 
     def _unpack_objstm(self, stm: PDFStream) -> None:
         n = int(self.resolve(stm.dict.get("N", 0)))
@@ -583,8 +767,25 @@ class PDFDocument:
                 pairs.append((onum, first + off))
         for onum, off in pairs:
             if onum not in self._cache and onum not in self._obj_offsets:
-                sub_tok = PDFTokenizer(raw, off)
-                self._cache[onum] = sub_tok.read_object()
+                self._cache[onum] = PDFTokenizer(raw, off).read_object()
+
+    def has_non_normal_blends(self) -> bool:
+        """Fast check for whether any ExtGState in this PDF uses a non-Normal blend mode."""
+        if self._has_non_normal_blends is not None:
+            return self._has_non_normal_blends
+        if _BM_NON_NORMAL_RE.search(self.data):
+            self._has_non_normal_blends = True
+            return True
+        # Also check any objects unpacked from compressed ObjStm
+        for obj in self._cache.values():
+            if isinstance(obj, dict) and "BM" in obj:
+                bm = obj["BM"]
+                bm_s = str(bm[0]) if isinstance(bm, list) and bm else str(bm)
+                if bm_s not in ("Normal", "Compatible"):
+                    self._has_non_normal_blends = True
+                    return True
+        self._has_non_normal_blends = False
+        return False
 
     def get_object(self, num: int) -> Any:
         if num in self._cache:
@@ -607,9 +808,7 @@ class PDFDocument:
                 raw = self.data[p: p + length]
             else:
                 end_pos = self.data.find(b"endstream", p)
-                if end_pos == -1:
-                    end_pos = len(self.data)
-                raw = self.data[p:end_pos].rstrip(b"\r\n")
+                raw = self.data[p: (len(self.data) if end_pos == -1 else end_pos)].rstrip(b"\r\n")
             val = PDFStream(val, raw)
         self._cache[num] = val
         return val
@@ -623,12 +822,24 @@ class PDFDocument:
 
     def get_pages(self) -> List[Dict[str, Any]]:
         catalog = None
-        all_nums = sorted(set(self._obj_offsets.keys()) | set(self._cache.keys()))
-        for num in all_nums:
-            obj = self.get_object(num)
+        for obj in self._cache.values():
             if isinstance(obj, dict) and obj.get("Type") == "Catalog":
                 catalog = obj
                 break
+        if catalog is None:
+            data = self.data
+            for num, off in self._obj_offsets.items():
+                if b"/Catalog" in data[off: off + 512]:
+                    obj = self.get_object(num)
+                    if isinstance(obj, dict) and obj.get("Type") == "Catalog":
+                        catalog = obj
+                        break
+        if catalog is None:
+            for num in sorted(self._obj_offsets.keys()):
+                obj = self.get_object(num)
+                if isinstance(obj, dict) and obj.get("Type") == "Catalog":
+                    catalog = obj
+                    break
         if catalog is None:
             raise ValueError("Not a valid PDF-compatible Adobe Illustrator (.ai) file: missing Catalog.")
         pages_root = self.resolve(catalog.get("Pages"))
@@ -648,63 +859,15 @@ class PDFDocument:
                     page.setdefault(k, v)
                 pages.append(page)
             elif ntype == "Pages":
-                kids = self.resolve(node.get("Kids", []))
-                for kid in kids:
+                for kid in self.resolve(node.get("Kids", [])):
                     walk(self.resolve(kid), merged)
 
         walk(pages_root, {})
         return pages
 
 
-def tokenize_content_stream(data: bytes) -> List[Tuple[str, List[Any]]]:
-    tok = PDFTokenizer(data, 0)
-    ops: List[Tuple[str, List[Any]]] = []
-    stack: List[Any] = []
-    n = len(data)
-    while True:
-        tok.skip_ws()
-        if tok.pos >= n:
-            break
-        b = data[tok.pos]
-        if b == 60:
-            if tok.pos + 1 < n and data[tok.pos + 1] == 60:
-                stack.append(tok.read_dict())
-            else:
-                stack.append(tok.read_hex_string())
-        elif b == 91:
-            stack.append(tok.read_array())
-        elif b == 40:
-            stack.append(tok.read_literal_string())
-        elif b == 47:
-            stack.append(tok.read_name())
-        elif b in (62, 93, 41):
-            tok.pos += 1
-        else:
-            raw = tok.read_token()
-            if not raw:
-                break
-            if raw == b"true": stack.append(True)
-            elif raw == b"false": stack.append(False)
-            elif raw == b"null": stack.append(None)
-            elif _is_number_bytes(raw):
-                if b"." not in raw and b"e" not in raw and b"E" not in raw:
-                    stack.append(int(raw))
-                else:
-                    stack.append(float(raw))
-            else:
-                op = raw.decode("latin1")
-                if op == "BI":
-                    end_ei = data.find(b"EI", tok.pos)
-                    tok.pos = end_ei + 2 if end_ei != -1 else n
-                    stack.clear()
-                    continue
-                ops.append((op, stack))
-                stack = []
-    return ops
-
-
 # ---------------------------------------------------------------------------
-# PDF Function Evaluator
+# PDF Function Evaluator (with per-document stop caching)
 # ---------------------------------------------------------------------------
 
 def eval_pdf_function(pdf: PDFDocument, fn_obj: Any, t: float) -> List[float]:
@@ -749,8 +912,7 @@ def eval_pdf_function(pdf: PDFDocument, fn_obj: Any, t: float) -> List[float]:
         e0 = encode[2 * idx] if 2 * idx < len(encode) else 0.0
         e1 = encode[2 * idx + 1] if 2 * idx + 1 < len(encode) else 1.0
         frac = (t - d0) / (d1 - d0) if d1 != d0 else 0.0
-        t_sub = e0 + frac * (e1 - e0)
-        return eval_pdf_function(pdf, funcs[idx], t_sub)
+        return eval_pdf_function(pdf, funcs[idx], e0 + frac * (e1 - e0))
 
     if ftype == 0 and isinstance(fn, PDFStream):
         sizes = [int(x) for x in pdf.resolve(d.get("Size", [2]))]
@@ -790,6 +952,11 @@ def eval_pdf_function(pdf: PDFDocument, fn_obj: Any, t: float) -> List[float]:
 def sample_pdf_function_stops(
     pdf: PDFDocument, fn_obj: Any, cs_name: str, cs_obj: Any = None
 ) -> List[Tuple[float, Tuple[float, float, float]]]:
+    cache_key = (fn_obj.num if isinstance(fn_obj, PDFRef) else id(fn_obj), cs_name)
+    cached = pdf._stops_cache.get(cache_key)
+    if cached is not None:
+        return cached
+
     fn = pdf.resolve(fn_obj)
 
     def to_rgb(vals: List[float]) -> Tuple[float, float, float]:
@@ -809,9 +976,8 @@ def sample_pdf_function_stops(
         d = f.dict if isinstance(f, PDFStream) else (f if isinstance(f, dict) else {})
         ft = int(d.get("FunctionType", 2))
         if ft == 2:
-            n_exp = float(d.get("N", 1.0))
             out_ts.append(t_start)
-            if abs(n_exp - 1.0) > 1e-3:
+            if abs(float(d.get("N", 1.0)) - 1.0) > 1e-3:
                 for k in range(1, 7):
                     out_ts.append(t_start + (t_end - t_start) * (k / 7.0))
             out_ts.append(t_end)
@@ -845,11 +1011,10 @@ def sample_pdf_function_stops(
             clean_ts.append(v)
 
     span = dom[1] - dom[0] if dom[1] != dom[0] else 1.0
-    stops: List[Tuple[float, Tuple[float, float, float]]] = []
-    for t in clean_ts:
-        offset = max(0.0, min(1.0, (t - dom[0]) / span))
-        rgb = to_rgb(eval_pdf_function(pdf, fn_obj, t))
-        stops.append((offset, rgb))
+    stops = [
+        (max(0.0, min(1.0, (t - dom[0]) / span)), to_rgb(eval_pdf_function(pdf, fn_obj, t)))
+        for t in clean_ts
+    ]
 
     if len(stops) > 2:
         pruned = [stops[0]]
@@ -859,21 +1024,24 @@ def sample_pdf_function_stops(
             t2, c2 = stops[i + 1]
             if t2 > t0:
                 frac = (t1 - t0) / (t2 - t0)
-                interp = tuple(c0[k] + frac * (c2[k] - c0[k]) for k in range(3))
-                if max(abs(c1[k] - interp[k]) for k in range(3)) < 0.002:
+                if (
+                    abs(c1[0] - (c0[0] + frac * (c2[0] - c0[0]))) < 0.002
+                    and abs(c1[1] - (c0[1] + frac * (c2[1] - c0[1]))) < 0.002
+                    and abs(c1[2] - (c0[2] + frac * (c2[2] - c0[2]))) < 0.002
+                ):
                     continue
             pruned.append(stops[i])
         pruned.append(stops[-1])
         stops = pruned
 
+    pdf._stops_cache[cache_key] = stops
     return stops
 
 
 def eval_separation_color(pdf: PDFDocument, cs_arr: List[Any], tint: float) -> Tuple[float, float, float]:
     if len(cs_arr) >= 4:
         alt = pdf.resolve(cs_arr[2])
-        fn = cs_arr[3]
-        vals = eval_pdf_function(pdf, fn, tint)
+        vals = eval_pdf_function(pdf, cs_arr[3], tint)
         alt_name = str(alt[0]) if isinstance(alt, list) and alt else str(alt)
         if alt_name == "DeviceCMYK" and len(vals) >= 4:
             return cmyk_to_rgb(vals[0], vals[1], vals[2], vals[3])
@@ -887,22 +1055,23 @@ def eval_separation_color(pdf: PDFDocument, cs_arr: List[Any], tint: float) -> T
 
 
 # ---------------------------------------------------------------------------
-# Path Builder & Structured Scene Graph Nodes (enables exact fast slicing!)
+# Path Builder & Structured Scene Graph Nodes
 # ---------------------------------------------------------------------------
 
 class PathBuilder:
+    __slots__ = ("cmds", "cur", "start")
+
     def __init__(self) -> None:
         self.cmds: List[Tuple[Any, ...]] = []
         self.cur: Optional[Tuple[float, float]] = None
         self.start: Optional[Tuple[float, float]] = None
 
     def is_empty(self) -> bool:
-        return len(self.cmds) == 0
+        return not self.cmds
 
     def move_to(self, x: float, y: float) -> None:
         self.cmds.append(("M", x, y))
-        self.cur = (x, y)
-        self.start = (x, y)
+        self.cur = self.start = (x, y)
 
     def line_to(self, x: float, y: float) -> None:
         if self.cur is None:
@@ -937,60 +1106,75 @@ class PathBuilder:
 
     def project(self, ctm: Tuple[float, ...]) -> Tuple[List[Tuple[Any, ...]], Optional[Tuple[float, float, float, float]]]:
         """Project local PDF path commands into SVG coordinate space and compute bbox."""
+        a, b, c, d, e, f = ctm
         svg_cmds: List[Tuple[Any, ...]] = []
+        append = svg_cmds.append
         minx = miny = float("inf")
         maxx = maxy = float("-inf")
-
-        def acc(px: float, py: float) -> None:
-            nonlocal minx, miny, maxx, maxy
-            if px < minx: minx = px
-            if px > maxx: maxx = px
-            if py < miny: miny = py
-            if py > maxy: maxy = py
 
         for cmd in self.cmds:
             op = cmd[0]
             if op in ("M", "L"):
-                x, y = mat_apply(ctm, cmd[1], cmd[2])
-                acc(x, y)
-                svg_cmds.append((op, x, y))
+                px, py = cmd[1], cmd[2]
+                x = a * px + c * py + e
+                y = b * px + d * py + f
+                if x < minx: minx = x
+                if x > maxx: maxx = x
+                if y < miny: miny = y
+                if y > maxy: maxy = y
+                append((op, x, y))
             elif op == "C":
-                x1, y1 = mat_apply(ctm, cmd[1], cmd[2])
-                x2, y2 = mat_apply(ctm, cmd[3], cmd[4])
-                x3, y3 = mat_apply(ctm, cmd[5], cmd[6])
-                acc(x1, y1); acc(x2, y2); acc(x3, y3)
-                svg_cmds.append(("C", x1, y1, x2, y2, x3, y3))
+                x1 = a * cmd[1] + c * cmd[2] + e
+                y1 = b * cmd[1] + d * cmd[2] + f
+                x2 = a * cmd[3] + c * cmd[4] + e
+                y2 = b * cmd[3] + d * cmd[4] + f
+                x3 = a * cmd[5] + c * cmd[6] + e
+                y3 = b * cmd[5] + d * cmd[6] + f
+                if x1 < minx: minx = x1
+                if x1 > maxx: maxx = x1
+                if x2 < minx: minx = x2
+                if x2 > maxx: maxx = x2
+                if x3 < minx: minx = x3
+                if x3 > maxx: maxx = x3
+                if y1 < miny: miny = y1
+                if y1 > maxy: maxy = y1
+                if y2 < miny: miny = y2
+                if y2 > maxy: maxy = y2
+                if y3 < miny: miny = y3
+                if y3 > maxy: maxy = y3
+                append(("C", x1, y1, x2, y2, x3, y3))
             elif op == "Z":
-                svg_cmds.append(("Z",))
+                append(("Z",))
 
         bbox = (minx, miny, maxx, maxy) if minx <= maxx and miny <= maxy else None
         return (svg_cmds, bbox)
 
     def apply_to_cairo(self, ctx: cairo.Context, ctm: Tuple[float, ...]) -> None:
+        a, b, c, d, e, f = ctm
         ctx.new_path()
         for cmd in self.cmds:
             op = cmd[0]
             if op == "M":
-                ctx.move_to(*mat_apply(ctm, cmd[1], cmd[2]))
+                ctx.move_to(a * cmd[1] + c * cmd[2] + e, b * cmd[1] + d * cmd[2] + f)
             elif op == "L":
-                ctx.line_to(*mat_apply(ctm, cmd[1], cmd[2]))
+                ctx.line_to(a * cmd[1] + c * cmd[2] + e, b * cmd[1] + d * cmd[2] + f)
             elif op == "C":
-                x1, y1 = mat_apply(ctm, cmd[1], cmd[2])
-                x2, y2 = mat_apply(ctm, cmd[3], cmd[4])
-                x3, y3 = mat_apply(ctm, cmd[5], cmd[6])
-                ctx.curve_to(x1, y1, x2, y2, x3, y3)
+                ctx.curve_to(
+                    a * cmd[1] + c * cmd[2] + e, b * cmd[1] + d * cmd[2] + f,
+                    a * cmd[3] + c * cmd[4] + e, b * cmd[3] + d * cmd[4] + f,
+                    a * cmd[5] + c * cmd[6] + e, b * cmd[5] + d * cmd[6] + f,
+                )
             elif op == "Z":
                 ctx.close_path()
 
 
-@dataclass
+@dataclass(slots=True)
 class GradDef:
     gid: str
-    tag: str  # "linearGradient" or "radialGradient"
-    # Linear: (x1, y1, x2, y2); Radial: (cx, cy, r, fx, fy)
+    tag: str
     coords: Tuple[float, ...]
     ctm: Tuple[float, float, float, float, float, float]
-    stops: List[Tuple[float, str, float]]  # (offset, hex_color, opacity)
+    stops: List[Tuple[float, str, float]]
 
     def to_xml(self, local_id: str, dx: float = 0.0, dy: float = 0.0) -> str:
         a, b, c, d, e, f = self.ctm
@@ -1017,20 +1201,20 @@ class GradDef:
         )
 
 
-@dataclass
+@dataclass(slots=True)
 class MaskDef:
     mid: str
     bx0: float
     by0: float
     bx1: float
     by1: float
-    # Either a clip path mask (cmds + fill_rule) OR a luminosity SMask (sub_nodes)
     cmds: Optional[List[Tuple[Any, ...]]] = None
     fill_rule: str = "nonzero"
     sub_nodes: Optional[List[Any]] = None
+    visible_bbox: Optional[Tuple[float, float, float, float]] = None
 
 
-@dataclass
+@dataclass(slots=True)
 class ClipItem:
     fill_rule: str
     bbox: Tuple[float, float, float, float]
@@ -1038,17 +1222,17 @@ class ClipItem:
     mask_id: Optional[str] = None
 
 
-@dataclass
+@dataclass(slots=True)
 class PathNode:
     cmds: List[Tuple[Any, ...]]
     bbox: Tuple[float, float, float, float]
     style_attrs: List[str]
     fill_grad_id: Optional[str] = None
-    clips: List[str] = field(default_factory=list)  # mask IDs (outer -> inner)
+    clips: List[str] = field(default_factory=list)
     smask_id: Optional[str] = None
 
 
-@dataclass
+@dataclass(slots=True)
 class RectNode:
     x: float
     y: float
@@ -1061,10 +1245,9 @@ class RectNode:
     smask_id: Optional[str] = None
 
 
-@dataclass
+@dataclass(slots=True)
 class ImageNode:
-    rgba: np.ndarray  # uint8 [H, W, 4] straight RGBA (already trimmed of alpha=0 borders)
-    # Transform mapping pixel [0..W, 0..H] -> SVG space
+    rgba: np.ndarray
     matrix: Tuple[float, float, float, float, float, float]
     bbox: Tuple[float, float, float, float]
     opacity: float = 1.0
@@ -1073,12 +1256,12 @@ class ImageNode:
     _full_b64: Optional[str] = None
 
 
-@dataclass
+@dataclass(slots=True)
 class TextNode:
-    glyphs: List[Tuple[str, float, float]]  # (char, svg_x, svg_y) when is_simple
+    glyphs: List[Tuple[str, float, float]]
     full_text: str
     is_simple: bool
-    matrix: Tuple[float, float, float, float, float, float]  # for non-simple fallback
+    matrix: Tuple[float, float, float, float, float, float]
     font_family: str
     font_size: float
     font_weight: str
@@ -1090,7 +1273,7 @@ class TextNode:
     smask_id: Optional[str] = None
 
 
-@dataclass
+@dataclass(slots=True)
 class GroupNode:
     children: List[Any]
     bbox: Optional[Tuple[float, float, float, float]]
@@ -1103,7 +1286,7 @@ class GroupNode:
 # Graphics State
 # ---------------------------------------------------------------------------
 
-@dataclass
+@dataclass(slots=True)
 class GState:
     ctm: Tuple[float, float, float, float, float, float]
     fill_rgb: Tuple[float, float, float] = (0.0, 0.0, 0.0)
@@ -1114,7 +1297,6 @@ class GState:
     stroke_alpha: float = 1.0
     blend_mode: str = "Normal"
     smask: Any = None
-    ais: bool = False
     line_width: float = 1.0
     line_cap: int = 0
     line_join: int = 0
@@ -1128,14 +1310,32 @@ class GState:
     word_space: float = 0.0
     horiz_scale: float = 100.0
     leading: float = 0.0
-    text_rise: float = 0.0
-    render_mode: int = 0
 
     def clone(self) -> "GState":
-        g = copy.copy(self)
-        g.dash_array = list(self.dash_array)
-        g.clips = list(self.clips)
-        return g
+        return GState(
+            ctm=self.ctm,
+            fill_rgb=self.fill_rgb,
+            stroke_rgb=self.stroke_rgb,
+            fill_cs=self.fill_cs,
+            stroke_cs=self.stroke_cs,
+            fill_alpha=self.fill_alpha,
+            stroke_alpha=self.stroke_alpha,
+            blend_mode=self.blend_mode,
+            smask=self.smask,
+            line_width=self.line_width,
+            line_cap=self.line_cap,
+            line_join=self.line_join,
+            miter_limit=self.miter_limit,
+            dash_array=list(self.dash_array),
+            dash_phase=self.dash_phase,
+            clips=list(self.clips),
+            font_name=self.font_name,
+            font_size=self.font_size,
+            char_space=self.char_space,
+            word_space=self.word_space,
+            horiz_scale=self.horiz_scale,
+            leading=self.leading,
+        )
 
 
 CAIRO_BLEND_MODES: Dict[str, Any] = {
@@ -1180,8 +1380,7 @@ def decode_pdf_image(pdf: PDFDocument, img_stm: PDFStream) -> Image.Image:
     if any(str(f) in ("DCTDecode", "DCT") for f in filters):
         im = Image.open(io.BytesIO(img_stm.get_data(pdf))).convert("RGBA")
     else:
-        raw = img_stm.get_data(pdf)
-        im = _raw_bytes_to_pil(pdf, raw, w, h, bpc, cs, pdf.resolve(d.get("Decode")))
+        im = _raw_bytes_to_pil(pdf, img_stm.get_data(pdf), w, h, bpc, cs, pdf.resolve(d.get("Decode")))
 
     smask_ref = d.get("SMask")
     if smask_ref is not None:
@@ -1190,8 +1389,9 @@ def decode_pdf_image(pdf: PDFDocument, img_stm: PDFStream) -> Image.Image:
             sm_w = int(pdf.resolve(smask_stm.dict["Width"]))
             sm_h = int(pdf.resolve(smask_stm.dict["Height"]))
             sm_bpc = int(pdf.resolve(smask_stm.dict.get("BitsPerComponent", 8)))
-            sm_raw = smask_stm.get_data(pdf)
-            alpha_im = _raw_bytes_to_pil(pdf, sm_raw, sm_w, sm_h, sm_bpc, "DeviceGray", None).convert("L")
+            alpha_im = _raw_bytes_to_pil(
+                pdf, smask_stm.get_data(pdf), sm_w, sm_h, sm_bpc, "DeviceGray", None
+            ).convert("L")
             if alpha_im.size != im.size:
                 alpha_im = alpha_im.resize(im.size, Image.Resampling.BILINEAR)
             r, g, b, _ = im.convert("RGBA").split()
@@ -1246,8 +1446,7 @@ def _raw_bytes_to_pil(
         need = w * h * 4
         buf = raw[:need] if len(raw) >= need else raw + b"\x00" * (need - len(raw))
         cmyk = np.frombuffer(buf, dtype=np.uint8).reshape((h, w, 4)).astype(np.float32) / 255.0
-        k = cmyk[:, :, 3:4]
-        rgb = np.clip(1.0 - np.minimum(1.0, cmyk[:, :, :3] + k), 0.0, 1.0)
+        rgb = np.clip(1.0 - np.minimum(1.0, cmyk[:, :, :3] + cmyk[:, :, 3:4]), 0.0, 1.0)
         return Image.fromarray((rgb * 255.0 + 0.5).astype(np.uint8), mode="RGB").convert("RGBA")
 
     need = w * h * 3
@@ -1274,24 +1473,22 @@ def cairo_surface_to_premul_rgba(surf: cairo.ImageSurface) -> np.ndarray:
     stride = surf.get_stride()
     raw = np.frombuffer(surf.get_data(), dtype=np.uint8).reshape((h, stride))
     bgra = raw[:, : w * 4].reshape((h, w, 4))
-    return bgra[:, :, [2, 1, 0, 3]].astype(np.float32) / 255.0
+    return bgra[:, :, [2, 1, 0, 3]].astype(np.float32) * (1.0 / 255.0)
 
 
 def rgba_to_png_b64(rgba_u8: np.ndarray) -> str:
-    im = Image.fromarray(rgba_u8, mode="RGBA")
     buf = io.BytesIO()
-    im.save(buf, format="PNG", optimize=True, compress_level=9)
+    Image.fromarray(rgba_u8, mode="RGBA").save(buf, format="PNG", compress_level=6)
     return base64.b64encode(buf.getvalue()).decode("ascii")
 
 
 # ---------------------------------------------------------------------------
-# Scene Graph Serializer (supports BOTH full sheet AND cropped icon cells!)
+# Spatially Indexed Scene Graph Serializer
 # ---------------------------------------------------------------------------
 
 class SceneSerializer:
-    """Serializes a cropped icon cell [cx0, cy0, cx1, cy1] from the structured
-    scene graph into a compact, QtSVG-compliant SVG, shifting all coordinates
-    into [0, w] x [0, h] and pruning unused <defs>."""
+    """Serializes cropped icon cells from the structured scene graph into
+    compact, QtSVG-compliant SVGs, using O(N) spatial grid bucketing."""
 
     def __init__(
         self,
@@ -1303,34 +1500,61 @@ class SceneSerializer:
         self.grads = grads
         self.masks = masks
 
-    def render_svg(self, crop: Tuple[float, float, float, float]) -> str:
+    def build_grid_index(self, cell_size: float) -> Dict[Tuple[int, int], List[Any]]:
+        """Bin all top-level nodes into (row, col) grid buckets in a single O(N) pass."""
+        buckets: Dict[Tuple[int, int], List[Any]] = defaultdict(list)
+        inv_sz = 1.0 / cell_size
+        for n in self.nodes:
+            bb = n.bbox
+            if bb is None:
+                continue
+            if isinstance(n, GroupNode):
+                c0 = int(math.floor(bb[0] * inv_sz))
+                c1 = int(math.floor((bb[2] - 1e-6) * inv_sz))
+                r0 = int(math.floor(bb[1] * inv_sz))
+                r1 = int(math.floor((bb[3] - 1e-6) * inv_sz))
+                for r in range(r0, r1 + 1):
+                    for c in range(c0, c1 + 1):
+                        buckets[(r, c)].append(n)
+            else:
+                cx = 0.5 * (bb[0] + bb[2])
+                cy = 0.5 * (bb[1] + bb[3])
+                buckets[(int(math.floor(cy * inv_sz)), int(math.floor(cx * inv_sz)))].append(n)
+        return buckets
+
+    def render_svg(
+        self,
+        crop: Tuple[float, float, float, float],
+        candidate_nodes: Optional[List[Any]] = None,
+    ) -> str:
         cx0, cy0, cx1, cy1 = crop
         out_w = cx1 - cx0
         out_h = cy1 - cy0
         dx, dy = cx0, cy0
         crop_box = (cx0, cy0, cx1, cy1)
 
-        # Per-output local ID mapping & <defs> accumulator
         grad_id_map: Dict[str, str] = {}
         mask_id_map: Dict[str, str] = {}
         defs_out: List[str] = []
+        grads = self.grads
+        masks = self.masks
 
         def ensure_grad(orig_gid: str) -> str:
-            if orig_gid in grad_id_map:
-                return grad_id_map[orig_gid]
-            local_id = f"g{len(grad_id_map) + 1}"
-            grad_id_map[orig_gid] = local_id
-            gdef = self.grads[orig_gid]
-            defs_out.append(gdef.to_xml(local_id, dx, dy))
-            return local_id
+            lid = grad_id_map.get(orig_gid)
+            if lid is not None:
+                return lid
+            lid = f"g{len(grad_id_map) + 1}"
+            grad_id_map[orig_gid] = lid
+            defs_out.append(grads[orig_gid].to_xml(lid, dx, dy))
+            return lid
 
         def ensure_mask(orig_mid: str) -> str:
-            if orig_mid in mask_id_map:
-                return mask_id_map[orig_mid]
-            local_id = f"m{len(mask_id_map) + 1}"
-            mask_id_map[orig_mid] = local_id
-            mdef = self.masks[orig_mid]
-            # Clamp mask bounds tightly to output viewport
+            lid = mask_id_map.get(orig_mid)
+            if lid is not None:
+                return lid
+            lid = f"m{len(mask_id_map) + 1}"
+            mask_id_map[orig_mid] = lid
+            mdef = masks[orig_mid]
             mx0 = max(0.0, math.floor(mdef.bx0 - dx) - 1.0)
             my0 = max(0.0, math.floor(mdef.by0 - dy) - 1.0)
             mx1 = min(out_w, math.ceil(mdef.bx1 - dx) + 1.0)
@@ -1341,43 +1565,38 @@ class SceneSerializer:
                 d_str = cmds_to_svg_d(mdef.cmds, dx, dy)
                 fr_attr = ' fill-rule="evenodd"' if mdef.fill_rule == "evenodd" else ""
                 defs_out.append(
-                    f'<mask id="{local_id}" maskUnits="userSpaceOnUse" '
+                    f'<mask id="{lid}" maskUnits="userSpaceOnUse" '
                     f'x="{fmt(mx0)}" y="{fmt(my0)}" width="{fmt(mw)}" height="{fmt(mh)}">'
                     f'<path d="{d_str}" fill="#fff"{fr_attr}/></mask>'
                 )
             elif mdef.sub_nodes is not None:
-                inner_xml = []
-                for sn in mdef.sub_nodes:
-                    x = emit_node(sn, require_center=False)
-                    if x:
-                        inner_xml.append(x)
+                inner_xml = [x for sn in mdef.sub_nodes if (x := emit_node(sn, require_center=False))]
                 defs_out.append(
-                    f'<mask id="{local_id}" maskUnits="userSpaceOnUse" '
+                    f'<mask id="{lid}" maskUnits="userSpaceOnUse" '
                     f'x="{fmt(mx0)}" y="{fmt(my0)}" width="{fmt(mw)}" height="{fmt(mh)}">'
                     + "".join(inner_xml)
                     + "</mask>"
                 )
-            return local_id
+            return lid
 
         def wrap_masks(xml_str: str, clip_mids: List[str], smask_mid: Optional[str]) -> str:
             res = xml_str
             if smask_mid is not None:
-                lmid = ensure_mask(smask_mid)
-                res = f'<g mask="url(#{lmid})">{res}</g>'
+                res = f'<g mask="url(#{ensure_mask(smask_mid)})">{res}</g>'
             for mid in reversed(clip_mids):
-                lmid = ensure_mask(mid)
-                res = f'<g mask="url(#{lmid})">{res}</g>'
+                res = f'<g mask="url(#{ensure_mask(mid)})">{res}</g>'
             return res
 
         def emit_node(node: Any, require_center: bool = True) -> Optional[str]:
             if isinstance(node, GroupNode):
                 if not bbox_intersects(node.bbox, crop_box):
                     return None
-                child_xmls = []
-                for ch in node.children:
-                    cx = emit_node(ch, require_center=require_center)
-                    if cx:
-                        child_xmls.append(cx)
+                child_req_center = require_center
+                if node.smask_id is not None and require_center:
+                    if not bbox_center_in_box(node.bbox, crop_box):
+                        return None
+                    child_req_center = False
+                child_xmls = [cx for ch in node.children if (cx := emit_node(ch, require_center=child_req_center))]
                 if not child_xmls:
                     return None
                 inner = "\n".join(child_xmls)
@@ -1397,13 +1616,11 @@ class SceneSerializer:
                     return None
                 attrs = [f'd="{d_str}"']
                 if node.fill_grad_id is not None:
-                    lgid = ensure_grad(node.fill_grad_id)
-                    attrs.append(f'fill="url(#{lgid})"')
+                    attrs.append(f'fill="url(#{ensure_grad(node.fill_grad_id)})"')
                 attrs.extend(node.style_attrs)
                 return wrap_masks(f'<path {" ".join(attrs)}/>', node.clips, node.smask_id)
 
             if isinstance(node, RectNode):
-                lgid = ensure_grad(node.fill_grad_id)
                 rx = max(0.0, node.x - dx)
                 ry = max(0.0, node.y - dy)
                 rx1 = min(out_w, node.x + node.w - dx)
@@ -1413,7 +1630,7 @@ class SceneSerializer:
                 op_attr = f' fill-opacity="{fmt(node.fill_opacity, 4)}"' if node.fill_opacity < 0.999 else ""
                 elem = (
                     f'<rect x="{fmt(rx)}" y="{fmt(ry)}" width="{fmt(rx1 - rx)}" height="{fmt(ry1 - ry)}" '
-                    f'fill="url(#{lgid})"{op_attr}/>'
+                    f'fill="url(#{ensure_grad(node.fill_grad_id)})"{op_attr}/>'
                 )
                 return wrap_masks(elem, node.clips, node.smask_id)
 
@@ -1421,13 +1638,10 @@ class SceneSerializer:
                 a, b, c, d, e, f = node.matrix
                 ih, iw = node.rgba.shape[:2]
                 op_attr = f' opacity="{fmt(node.opacity, 4)}"' if node.opacity < 0.999 else ""
-                axis_aligned = abs(b) < 1e-4 and abs(c) < 1e-4 and a > 0 and d > 0
-
-                if axis_aligned:
+                if abs(b) < 1e-4 and abs(c) < 1e-4 and a > 0 and d > 0:
                     img_x0, img_y0 = e, f
                     img_x1, img_y1 = e + a * iw, f + d * ih
                     if img_x0 < cx0 - 1e-3 or img_y0 < cy0 - 1e-3 or img_x1 > cx1 + 1e-3 or img_y1 > cy1 + 1e-3:
-                        # Crop pixel array tightly to this icon cell and discard if empty!
                         px0 = max(0, int(math.floor((cx0 - img_x0) / a)))
                         py0 = max(0, int(math.floor((cy0 - img_y0) / d)))
                         px1 = min(iw, int(math.ceil((cx1 - img_x0) / a)))
@@ -1440,20 +1654,17 @@ class SceneSerializer:
                             return None
                         ty0, ty1 = int(ys.min()), int(ys.max()) + 1
                         tx0, tx1 = int(xs.min()), int(xs.max()) + 1
-                        sub = sub[ty0:ty1, tx0:tx1]
+                        b64 = rgba_to_png_b64(sub[ty0:ty1, tx0:tx1])
                         nx = (img_x0 + (px0 + tx0) * a) - dx
                         ny = (img_y0 + (py0 + ty0) * d) - dy
                         nw = (tx1 - tx0) * a
                         nh = (ty1 - ty0) * d
-                        b64 = rgba_to_png_b64(sub)
                     else:
                         if node._full_b64 is None:
                             node._full_b64 = rgba_to_png_b64(node.rgba)
                         b64 = node._full_b64
-                        nx = img_x0 - dx
-                        ny = img_y0 - dy
-                        nw = a * iw
-                        nh = d * ih
+                        nx, ny = img_x0 - dx, img_y0 - dy
+                        nw, nh = a * iw, d * ih
                     elem = (
                         f'<image x="{fmt(nx, 3)}" y="{fmt(ny, 3)}" width="{fmt(nw, 3)}" height="{fmt(nh, 3)}" '
                         f'preserveAspectRatio="none"{op_attr} xlink:href="data:image/png;base64,{b64}"/>'
@@ -1461,11 +1672,10 @@ class SceneSerializer:
                 else:
                     if node._full_b64 is None:
                         node._full_b64 = rgba_to_png_b64(node.rgba)
-                    b64 = node._full_b64
                     elem = (
                         f'<image x="0" y="0" width="{iw}" height="{ih}" preserveAspectRatio="none" '
                         f'transform="matrix({fmt(a, 5)} {fmt(b, 5)} {fmt(c, 5)} {fmt(d, 5)} {fmt(e - dx, 4)} {fmt(f - dy, 4)})"'
-                        f'{op_attr} xlink:href="data:image/png;base64,{b64}"/>'
+                        f'{op_attr} xlink:href="data:image/png;base64,{node._full_b64}"/>'
                     )
                 return wrap_masks(elem, node.clips, node.smask_id)
 
@@ -1473,53 +1683,48 @@ class SceneSerializer:
                 op_attr = f' fill-opacity="{fmt(node.fill_opacity, 4)}"' if node.fill_opacity < 0.999 else ""
                 w_attr = f' font-weight="{node.font_weight}"' if node.font_weight != "normal" else ""
                 s_attr = f' font-style="{node.font_style}"' if node.font_style != "normal" else ""
+                ff_esc = escape(node.font_family)
+                fs_str = fmt(node.font_size, 3)
                 if node.is_simple and node.glyphs:
-                    parts = []
-                    for ch, gx, gy in node.glyphs:
-                        if not ch.strip():
-                            continue
-                        parts.append(
-                            f'<text x="{fmt(gx - dx, 3)}" y="{fmt(gy - dy, 3)}" '
-                            f'font-family="{escape(node.font_family)}" font-size="{fmt(node.font_size, 3)}"'
-                            f'{w_attr}{s_attr} fill="{node.fill}"{op_attr}>{escape(ch)}</text>'
-                        )
+                    parts = [
+                        f'<text x="{fmt(gx - dx, 3)}" y="{fmt(gy - dy, 3)}" '
+                        f'font-family="{ff_esc}" font-size="{fs_str}"'
+                        f'{w_attr}{s_attr} fill="{node.fill}"{op_attr}>{escape(ch)}</text>'
+                        for ch, gx, gy in node.glyphs
+                        if ch.strip()
+                    ]
                     if not parts:
                         return None
                     elem = "\n".join(parts)
                 elif node.is_simple:
                     elem = (
                         f'<text x="{fmt(node.matrix[4] - dx)}" y="{fmt(node.matrix[5] - dy)}" '
-                        f'font-family="{escape(node.font_family)}" font-size="{fmt(node.font_size, 3)}"'
+                        f'font-family="{ff_esc}" font-size="{fs_str}"'
                         f'{w_attr}{s_attr} fill="{node.fill}"{op_attr}>{escape(node.full_text)}</text>'
                     )
                 else:
                     a, b, c, d, e, f = node.matrix
                     elem = (
                         f'<text x="0" y="0" transform="matrix({fmt(a, 5)} {fmt(b, 5)} {fmt(c, 5)} {fmt(d, 5)} {fmt(e - dx, 4)} {fmt(f - dy, 4)})" '
-                        f'font-family="{escape(node.font_family)}" font-size="{fmt(node.font_size, 3)}"'
+                        f'font-family="{ff_esc}" font-size="{fs_str}"'
                         f'{w_attr}{s_attr} fill="{node.fill}"{op_attr}>{escape(node.full_text)}</text>'
                     )
                 return wrap_masks(elem, node.clips, node.smask_id)
 
             return None
 
-        body_out: List[str] = []
-        for n in self.nodes:
-            xml = emit_node(n)
-            if xml:
-                body_out.append(xml)
-
-        defs_block = f"<defs>\n" + "\n".join(defs_out) + "\n</defs>\n" if defs_out else ""
-        body_block = "\n".join(body_out)
+        source_nodes = self.nodes if candidate_nodes is None else candidate_nodes
+        body_out = [xml for n in source_nodes if (xml := emit_node(n))]
+        defs_block = "<defs>\n" + "\n".join(defs_out) + "\n</defs>\n" if defs_out else ""
+        w_str, h_str = fmt(out_w), fmt(out_h)
         return (
             '<?xml version="1.0" encoding="UTF-8"?>\n'
             f'<svg xmlns="http://www.w3.org/2000/svg" '
             f'xmlns:xlink="http://www.w3.org/1999/xlink" '
-            f'width="{fmt(out_w)}" height="{fmt(out_h)}" '
-            f'viewBox="0 0 {fmt(out_w)} {fmt(out_h)}">\n'
+            f'width="{w_str}" height="{h_str}" viewBox="0 0 {w_str} {h_str}">\n'
             f'{defs_block}'
-            f'{body_block}\n'
-            '</svg>\n'
+            + "\n".join(body_out)
+            + "\n</svg>\n"
         )
 
 
@@ -1545,9 +1750,17 @@ class AIToQtSVGConverter:
         self.px_w = max(1, int(math.ceil(self.width * self.scale)))
         self.px_h = max(1, int(math.ceil(self.height * self.scale)))
 
-        self.surface = cairo.ImageSurface(cairo.FORMAT_ARGB32, self.px_w, self.px_h)
-        self.ctx = cairo.Context(self.surface)
-        self.ctx.scale(self.scale, self.scale)
+        # Only allocate & maintain the live Cairo backdrop surface when the PDF
+        # actually contains non-Normal blend modes.
+        self.surf_ox = 0
+        self.surf_oy = 0
+        if pdf.has_non_normal_blends():
+            self.surface: Optional[cairo.ImageSurface] = cairo.ImageSurface(cairo.FORMAT_ARGB32, self.px_w, self.px_h)
+            self.ctx: Optional[cairo.Context] = cairo.Context(self.surface)
+            self.ctx.scale(self.scale, self.scale)
+        else:
+            self.surface = None
+            self.ctx = None
 
         self.grads: Dict[str, GradDef] = {}
         self.masks: Dict[str, MaskDef] = {}
@@ -1556,58 +1769,40 @@ class AIToQtSVGConverter:
         self._grad_counter = 0
         self._mask_counter = 0
 
-        self.stats = {
-            "direct_shadings": 0,
-            "masks_created": 0,
-            "analytic_blends": 0,
-            "composited_blends": 0,
-            "images": 0,
-            "paths": 0,
-            "texts": 0,
-        }
-
     def build_scene(self) -> SceneSerializer:
         contents = self.pdf.resolve(self.page.get("Contents"))
         if isinstance(contents, list):
-            raw = b"\n".join(self.pdf.resolve(c).get_data(self.pdf) for c in contents)
+            ops = tokenize_content_stream(b"\n".join(self.pdf.resolve(c).get_data(self.pdf) for c in contents))
         elif isinstance(contents, PDFStream):
-            raw = contents.get_data(self.pdf)
+            ops = contents.get_ops(self.pdf)
         else:
-            raw = b""
+            ops = []
 
         resources = self.pdf.resolve(self.page.get("Resources", {})) or {}
         root_ctm = (1.0, 0.0, 0.0, -1.0, -self.x0, self.y1)
-        state = GState(ctm=root_ctm)
-
         nodes: List[Any] = []
-        self._exec_stream(raw, resources, state, nodes, cairo_ctx=self.ctx, emit_svg=True, analytic_mode=None)
+        self._exec_ops(ops, resources, GState(ctm=root_ctm), nodes, cairo_ctx=self.ctx, emit_svg=True, analytic_mode=None)
         return SceneSerializer(nodes, self.grads, self.masks)
 
-    # --- Defs management ---
+    # --- Defs & Shading Helpers ---
 
     def _get_or_create_mask(self, clip: ClipItem) -> str:
         if clip.mask_id is not None:
             return clip.mask_id
-        d_str = cmds_to_svg_d(clip.svg_cmds)
-        key = f"{clip.fill_rule}|{d_str}"
+        key = f"{clip.fill_rule}|{cmds_to_svg_d(clip.svg_cmds)}"
         hkey = hashlib.sha1(key.encode("ascii")).hexdigest()
-        if hkey in self._mask_cache:
-            clip.mask_id = self._mask_cache[hkey]
-            return clip.mask_id
+        existing = self._mask_cache.get(hkey)
+        if existing is not None:
+            clip.mask_id = existing
+            return existing
         self._mask_counter += 1
         mid = f"m{self._mask_counter}"
         self._mask_cache[hkey] = mid
         clip.mask_id = mid
         self.masks[mid] = MaskDef(
-            mid=mid,
-            bx0=clip.bbox[0],
-            by0=clip.bbox[1],
-            bx1=clip.bbox[2],
-            by1=clip.bbox[3],
-            cmds=clip.svg_cmds,
-            fill_rule=clip.fill_rule,
+            mid=mid, bx0=clip.bbox[0], by0=clip.bbox[1], bx1=clip.bbox[2], by1=clip.bbox[3],
+            cmds=clip.svg_cmds, fill_rule=clip.fill_rule,
         )
-        self.stats["masks_created"] += 1
         return mid
 
     def _clip_ids_and_bbox(
@@ -1621,25 +1816,33 @@ class AIToQtSVGConverter:
                 eff_bbox = bbox_intersect(eff_bbox, c.bbox)
         return (mids, eff_bbox)
 
+    def _resolve_shading_info(
+        self, shading_dict: Dict[str, Any]
+    ) -> Optional[Tuple[int, List[float], List[Tuple[float, Tuple[float, float, float]]]]]:
+        stype = int(self.pdf.resolve(shading_dict.get("ShadingType", 0)))
+        if stype not in (2, 3):
+            return None
+        coords = [float(self.pdf.resolve(v)) for v in self.pdf.resolve(shading_dict["Coords"])]
+        cs = self.pdf.resolve(shading_dict.get("ColorSpace", "DeviceRGB"))
+        cs_name = str(cs[0]) if isinstance(cs, list) and cs else str(cs)
+        stops = sample_pdf_function_stops(self.pdf, shading_dict.get("Function"), cs_name, cs)
+        return (stype, coords, stops)
+
     def _create_gradient(
         self,
         shading_dict: Dict[str, Any],
         ctm: Tuple[float, ...],
         analytic_mode: Optional[Tuple[str, float]] = None,
     ) -> Optional[str]:
-        stype = int(self.pdf.resolve(shading_dict.get("ShadingType", 0)))
-        if stype not in (2, 3):
+        info = self._resolve_shading_info(shading_dict)
+        if info is None:
             return None
+        stype, coords, stops = info
 
-        coords = [float(self.pdf.resolve(v)) for v in self.pdf.resolve(shading_dict["Coords"])]
-        cs = self.pdf.resolve(shading_dict.get("ColorSpace", "DeviceRGB"))
-        cs_name = str(cs[0]) if isinstance(cs, list) and cs else str(cs)
-        stops = sample_pdf_function_stops(self.pdf, shading_dict.get("Function"), cs_name, cs)
-
-        svg_stops: List[Tuple[float, str, float]] = []
-        for off, (r, g, b) in stops:
-            if analytic_mode is not None:
-                bm, ca = analytic_mode
+        if analytic_mode is not None:
+            bm, ca = analytic_mode
+            svg_stops: List[Tuple[float, str, float]] = []
+            for off, (r, g, b) in stops:
                 gray = (r + g + b) / 3.0
                 if bm == "Multiply":
                     col, op = "#000", max(0.0, min(1.0, ca * (1.0 - gray)))
@@ -1649,25 +1852,28 @@ class AIToQtSVGConverter:
                     col, op = "#000", max(0.0, min(1.0, ca * (1.0 - 2.0 * gray)))
                 elif bm == "HardLight_light":
                     col, op = "#fff", max(0.0, min(1.0, ca * (2.0 * gray - 1.0)))
+                elif bm == "Invert":
+                    col, op = rgb_to_hex(1.0 - r, 1.0 - g, 1.0 - b), 1.0
+                elif bm == "AlphaMask":
+                    col, op = "#fff", 1.0
+                elif bm == "AlphaMaskInvert":
+                    col, op = "#000", 1.0
                 else:
                     col, op = rgb_to_hex(r, g, b), ca
                 svg_stops.append((off, col, op))
-            else:
-                svg_stops.append((off, rgb_to_hex(r, g, b), 1.0))
+        else:
+            svg_stops = [(off, rgb_to_hex(r, g, b), 1.0) for off, (r, g, b) in stops]
 
         if stype == 2:
             tag = "linearGradient"
-            gcoords = (coords[0], coords[1], coords[2], coords[3])
+            gcoords: Tuple[float, ...] = (coords[0], coords[1], coords[2], coords[3])
         else:
             tag = "radialGradient"
             x0, y0, r0, x1, y1, r1 = coords[:6]
             if r1 > 0 and r0 > 1e-6 and r0 < r1:
                 ratio = r0 / r1
-                remapped = []
-                if svg_stops:
-                    remapped.append((0.0, svg_stops[0][1], svg_stops[0][2]))
-                for off, col, op in svg_stops:
-                    remapped.append((ratio + off * (1.0 - ratio), col, op))
+                remapped = [(0.0, svg_stops[0][1], svg_stops[0][2])] if svg_stops else []
+                remapped.extend((ratio + off * (1.0 - ratio), col, op) for off, col, op in svg_stops)
                 svg_stops = remapped
             elif r0 > r1 and r0 > 0:
                 x0, y0, r0, x1, y1, r1 = x1, y1, r1, x0, y0, r0
@@ -1675,10 +1881,10 @@ class AIToQtSVGConverter:
             gcoords = (x1, y1, r1, x0, y0)
 
         gdef = GradDef(gid="", tag=tag, coords=gcoords, ctm=tuple(ctm), stops=svg_stops)
-        sig = gdef.to_xml("_")
-        hkey = hashlib.sha1(sig.encode("ascii")).hexdigest()
-        if hkey in self._grad_cache:
-            return self._grad_cache[hkey]
+        hkey = hashlib.sha1(gdef.to_xml("_").encode("ascii")).hexdigest()
+        existing = self._grad_cache.get(hkey)
+        if existing is not None:
+            return existing
         self._grad_counter += 1
         gid = f"g{self._grad_counter}"
         gdef.gid = gid
@@ -1689,22 +1895,19 @@ class AIToQtSVGConverter:
     def _make_cairo_shading_pattern(
         self, shading_dict: Dict[str, Any], ctm: Tuple[float, ...]
     ) -> Optional[cairo.Pattern]:
-        stype = int(self.pdf.resolve(shading_dict.get("ShadingType", 0)))
-        if stype not in (2, 3):
+        info = self._resolve_shading_info(shading_dict)
+        if info is None:
             return None
-        coords = [float(self.pdf.resolve(v)) for v in self.pdf.resolve(shading_dict["Coords"])]
-        cs = self.pdf.resolve(shading_dict.get("ColorSpace", "DeviceRGB"))
-        cs_name = str(cs[0]) if isinstance(cs, list) and cs else str(cs)
-        stops = sample_pdf_function_stops(self.pdf, shading_dict.get("Function"), cs_name, cs)
-
-        if stype == 2:
-            pat = cairo.LinearGradient(coords[0], coords[1], coords[2], coords[3])
-        else:
-            pat = cairo.RadialGradient(coords[0], coords[1], coords[2], coords[3], coords[4], coords[5])
+        stype, coords, stops = info
+        pat = (
+            cairo.LinearGradient(coords[0], coords[1], coords[2], coords[3])
+            if stype == 2
+            else cairo.RadialGradient(coords[0], coords[1], coords[2], coords[3], coords[4], coords[5])
+        )
         for off, (r, g, b) in stops:
             pat.add_color_stop_rgb(off, r, g, b)
         pat.set_extend(cairo.EXTEND_PAD)
-        m = cairo.Matrix(ctm[0], ctm[1], ctm[2], ctm[3], ctm[4], ctm[5])
+        m = cairo.Matrix(*ctm)
         try:
             m.invert()
             pat.set_matrix(m)
@@ -1713,11 +1916,12 @@ class AIToQtSVGConverter:
         return pat
 
     def _is_full_canvas_rect(self, pb: PathBuilder, ctm: Tuple[float, ...]) -> bool:
-        if len(pb.cmds) != 5 or [c[0] for c in pb.cmds] != ["M", "L", "L", "L", "Z"]:
+        cmds = pb.cmds
+        if len(cmds) != 5 or cmds[0][0] != "M" or cmds[1][0] != "L" or cmds[2][0] != "L" or cmds[3][0] != "L" or cmds[4][0] != "Z":
             return False
-        pts = [mat_apply(ctm, c[1], c[2]) for c in pb.cmds[:4]]
-        ux = sorted(set(round(p[0], 2) for p in pts))
-        uy = sorted(set(round(p[1], 2) for p in pts))
+        pts = [mat_apply(ctm, cmds[k][1], cmds[k][2]) for k in range(4)]
+        ux = sorted({round(p[0], 2) for p in pts})
+        uy = sorted({round(p[1], 2) for p in pts})
         return (
             len(ux) == 2 and len(uy) == 2
             and ux[0] <= 0.1 and uy[0] <= 0.1
@@ -1741,12 +1945,9 @@ class AIToQtSVGConverter:
     ) -> Optional[Tuple[str, float]]:
         if bm not in ("Multiply", "Screen", "HardLight"):
             return None
-        d = form_stm.dict
-        res = self.pdf.resolve(d.get("Resources", {})) or {}
-        ops = tokenize_content_stream(form_stm.get_data(self.pdf))
-
+        res = self.pdf.resolve(form_stm.dict.get("Resources", {})) or {}
         grays: List[float] = []
-        for op, args in ops:
+        for op, args in form_stm.get_ops(self.pdf):
             if op == "Do":
                 return None
             if op == "gs" and args:
@@ -1763,7 +1964,7 @@ class AIToQtSVGConverter:
                 if not is_grayscale(rgb):
                     return None
                 grays.append((rgb[0] + rgb[1] + rgb[2]) / 3.0)
-            elif op in ("g", "G") and len(args) >= 1:
+            elif op in ("g", "G") and args:
                 grays.append(float(args[-1]))
             elif op in ("k", "K") and len(args) >= 4:
                 rgb = cmyk_to_rgb(float(args[-4]), float(args[-3]), float(args[-2]), float(args[-1]))
@@ -1774,9 +1975,10 @@ class AIToQtSVGConverter:
                 sh_dict = self.pdf.resolve(self.pdf.resolve(res.get("Shading", {})).get(str(args[-1])))
                 if not isinstance(sh_dict, dict):
                     return None
-                cs = self.pdf.resolve(sh_dict.get("ColorSpace", "DeviceRGB"))
-                cs_name = str(cs[0]) if isinstance(cs, list) and cs else str(cs)
-                for _, rgb in sample_pdf_function_stops(self.pdf, sh_dict.get("Function"), cs_name, cs):
+                info = self._resolve_shading_info(sh_dict)
+                if info is None:
+                    return None
+                for _, rgb in info[2]:
                     if not is_grayscale(rgb):
                         return None
                     grays.append((rgb[0] + rgb[1] + rgb[2]) / 3.0)
@@ -1793,9 +1995,9 @@ class AIToQtSVGConverter:
 
     # --- Execute Content Stream ---
 
-    def _exec_stream(
+    def _exec_ops(
         self,
-        raw: bytes,
+        ops: List[Tuple[str, List[Any]]],
         resources: Dict[str, Any],
         init_state: GState,
         out_nodes: List[Any],
@@ -1803,7 +2005,6 @@ class AIToQtSVGConverter:
         emit_svg: bool,
         analytic_mode: Optional[Tuple[str, float]] = None,
     ) -> None:
-        ops = tokenize_content_stream(raw)
         n_ops = len(ops)
         stack: List[GState] = []
         st = init_state.clone()
@@ -1811,22 +2012,22 @@ class AIToQtSVGConverter:
         pending_clip: Optional[str] = None
         in_text = False
         tm = (1.0, 0.0, 0.0, 1.0, 0.0, 0.0)
-        tlm = (1.0, 0.0, 0.0, 1.0, 0.0, 0.0)
+        tlm = tm
 
-        def get_res(category: str, name: str) -> Any:
-            cat = self.pdf.resolve(resources.get(category))
-            if isinstance(cat, dict):
-                return self.pdf.resolve(cat.get(name))
-            return None
+        # Resolve resource sub-dictionaries once per stream
+        res_gs = self.pdf.resolve(resources.get("ExtGState"))
+        res_cs = self.pdf.resolve(resources.get("ColorSpace"))
+        res_sh = self.pdf.resolve(resources.get("Shading"))
+        res_xo = self.pdf.resolve(resources.get("XObject"))
+        res_fn = self.pdf.resolve(resources.get("Font"))
 
         direct_sh_ranges = self._find_direct_shading_blocks(ops)
-
         i = 0
         while i < n_ops:
-            if i in direct_sh_ranges:
-                end_q = direct_sh_ranges[i]
+            end_q = direct_sh_ranges.get(i)
+            if end_q is not None:
                 self._exec_direct_shading_block(
-                    ops[i: end_q + 1], resources, st, out_nodes, cairo_ctx, emit_svg, analytic_mode
+                    ops[i: end_q + 1], res_gs, res_sh, st, out_nodes, cairo_ctx, emit_svg, analytic_mode
                 )
                 i = end_q + 1
                 continue
@@ -1834,7 +2035,25 @@ class AIToQtSVGConverter:
             op, args = ops[i]
             i += 1
 
-            if op == "q":
+            if op == "m" and len(args) >= 2:
+                pb.move_to(float(args[-2]), float(args[-1]))
+            elif op == "l" and len(args) >= 2:
+                pb.line_to(float(args[-2]), float(args[-1]))
+            elif op == "c" and len(args) >= 6:
+                pb.curve_to(
+                    float(args[-6]), float(args[-5]),
+                    float(args[-4]), float(args[-3]),
+                    float(args[-2]), float(args[-1]),
+                )
+            elif op == "v" and len(args) >= 4:
+                pb.curve_v(float(args[-4]), float(args[-3]), float(args[-2]), float(args[-1]))
+            elif op == "y" and len(args) >= 4:
+                pb.curve_y(float(args[-4]), float(args[-3]), float(args[-2]), float(args[-1]))
+            elif op == "h":
+                pb.close()
+            elif op == "re" and len(args) >= 4:
+                pb.rect(float(args[-4]), float(args[-3]), float(args[-2]), float(args[-1]))
+            elif op == "q":
                 stack.append(st.clone())
                 if cairo_ctx is not None:
                     cairo_ctx.save()
@@ -1844,88 +2063,15 @@ class AIToQtSVGConverter:
                 if cairo_ctx is not None:
                     cairo_ctx.restore()
             elif op == "cm" and len(args) >= 6:
-                st.ctm = mat_mul(st.ctm, tuple(float(a) for a in args[-6:]))
-            elif op == "w" and args:
-                st.line_width = float(args[-1])
-            elif op == "J" and args:
-                st.line_cap = int(args[-1])
-            elif op == "j" and args:
-                st.line_join = int(args[-1])
-            elif op == "M" and args:
-                st.miter_limit = float(args[-1])
-            elif op == "d" and len(args) >= 2:
-                st.dash_array = [float(x) for x in args[-2]] if isinstance(args[-2], list) else []
-                st.dash_phase = float(args[-1])
-            elif op == "gs" and args:
-                gs_dict = get_res("ExtGState", str(args[-1]))
-                if isinstance(gs_dict, dict):
-                    if "ca" in gs_dict: st.fill_alpha = float(self.pdf.resolve(gs_dict["ca"]))
-                    if "CA" in gs_dict: st.stroke_alpha = float(self.pdf.resolve(gs_dict["CA"]))
-                    if "BM" in gs_dict:
-                        bm_val = self.pdf.resolve(gs_dict["BM"])
-                        st.blend_mode = str(bm_val[0]) if isinstance(bm_val, list) else str(bm_val)
-                    if "SMask" in gs_dict:
-                        sm_val = self.pdf.resolve(gs_dict["SMask"])
-                        st.smask = None if (sm_val is None or str(sm_val) == "None") else sm_val
-                    if "AIS" in gs_dict: st.ais = bool(self.pdf.resolve(gs_dict["AIS"]))
-                    if "LW" in gs_dict: st.line_width = float(self.pdf.resolve(gs_dict["LW"]))
-                    if "LC" in gs_dict: st.line_cap = int(self.pdf.resolve(gs_dict["LC"]))
-                    if "LJ" in gs_dict: st.line_join = int(self.pdf.resolve(gs_dict["LJ"]))
-                    if "ML" in gs_dict: st.miter_limit = float(self.pdf.resolve(gs_dict["ML"]))
-
-            elif op == "g" and args:
-                v = max(0.0, min(1.0, float(args[-1])))
-                st.fill_cs = "DeviceGray"
-                st.fill_rgb = (v, v, v)
-            elif op == "G" and args:
-                v = max(0.0, min(1.0, float(args[-1])))
-                st.stroke_cs = "DeviceGray"
-                st.stroke_rgb = (v, v, v)
-            elif op == "rg" and len(args) >= 3:
-                st.fill_cs = "DeviceRGB"
-                st.fill_rgb = tuple(max(0.0, min(1.0, float(a))) for a in args[-3:])
-            elif op == "RG" and len(args) >= 3:
-                st.stroke_cs = "DeviceRGB"
-                st.stroke_rgb = tuple(max(0.0, min(1.0, float(a))) for a in args[-3:])
-            elif op == "k" and len(args) >= 4:
-                st.fill_cs = "DeviceCMYK"
-                st.fill_rgb = cmyk_to_rgb(*(float(a) for a in args[-4:]))
-            elif op == "K" and len(args) >= 4:
-                st.stroke_cs = "DeviceCMYK"
-                st.stroke_rgb = cmyk_to_rgb(*(float(a) for a in args[-4:]))
-            elif op == "cs" and args:
-                cname = str(args[-1])
-                cs_obj = get_res("ColorSpace", cname)
-                st.fill_cs = cs_obj if cs_obj is not None else cname
-            elif op == "CS" and args:
-                cname = str(args[-1])
-                cs_obj = get_res("ColorSpace", cname)
-                st.stroke_cs = cs_obj if cs_obj is not None else cname
-            elif op in ("sc", "scn") and args:
-                st.fill_rgb = self._eval_sc_color(st.fill_cs, args)
-            elif op in ("SC", "SCN") and args:
-                st.stroke_rgb = self._eval_sc_color(st.stroke_cs, args)
-
-            elif op == "m" and len(args) >= 2:
-                pb.move_to(float(args[-2]), float(args[-1]))
-            elif op == "l" and len(args) >= 2:
-                pb.line_to(float(args[-2]), float(args[-1]))
-            elif op == "c" and len(args) >= 6:
-                pb.curve_to(*(float(a) for a in args[-6:]))
-            elif op == "v" and len(args) >= 4:
-                pb.curve_v(*(float(a) for a in args[-4:]))
-            elif op == "y" and len(args) >= 4:
-                pb.curve_y(*(float(a) for a in args[-4:]))
-            elif op == "h":
-                pb.close()
-            elif op == "re" and len(args) >= 4:
-                pb.rect(*(float(a) for a in args[-4:]))
-
+                st.ctm = mat_mul(st.ctm, (
+                    float(args[-6]), float(args[-5]),
+                    float(args[-4]), float(args[-3]),
+                    float(args[-2]), float(args[-1]),
+                ))
             elif op == "W":
                 pending_clip = "nonzero"
             elif op == "W*":
                 pending_clip = "evenodd"
-
             elif op in ("S", "s", "f", "F", "f*", "B", "B*", "b", "b*", "n"):
                 if op in ("s", "b", "b*"):
                     pb.close()
@@ -1934,10 +2080,7 @@ class AIToQtSVGConverter:
                 fill_rule = "evenodd" if op in ("f*", "B*", "b*") else "nonzero"
 
                 if (do_fill or do_stroke) and not pb.is_empty():
-                    self._paint_path(
-                        pb, st, do_fill, do_stroke, fill_rule,
-                        out_nodes, cairo_ctx, emit_svg, analytic_mode
-                    )
+                    self._paint_path(pb, st, do_fill, do_stroke, fill_rule, out_nodes, cairo_ctx, emit_svg, analytic_mode)
 
                 if pending_clip is not None and not pb.is_empty():
                     if not self._is_full_canvas_rect(pb, st.ctm):
@@ -1953,24 +2096,88 @@ class AIToQtSVGConverter:
                     pending_clip = None
                 pb = PathBuilder()
 
-            elif op == "sh" and args:
-                sh_dict = get_res("Shading", str(args[-1]))
+            elif op == "gs" and args and isinstance(res_gs, dict):
+                gs_dict = self.pdf.resolve(res_gs.get(str(args[-1])))
+                if isinstance(gs_dict, dict):
+                    if "ca" in gs_dict: st.fill_alpha = float(self.pdf.resolve(gs_dict["ca"]))
+                    if "CA" in gs_dict: st.stroke_alpha = float(self.pdf.resolve(gs_dict["CA"]))
+                    if "BM" in gs_dict:
+                        bm_val = self.pdf.resolve(gs_dict["BM"])
+                        st.blend_mode = str(bm_val[0]) if isinstance(bm_val, list) else str(bm_val)
+                    if "SMask" in gs_dict:
+                        sm_val = self.pdf.resolve(gs_dict["SMask"])
+                        st.smask = None if (sm_val is None or str(sm_val) == "None") else sm_val
+                    if "LW" in gs_dict: st.line_width = float(self.pdf.resolve(gs_dict["LW"]))
+                    if "LC" in gs_dict: st.line_cap = int(self.pdf.resolve(gs_dict["LC"]))
+                    if "LJ" in gs_dict: st.line_join = int(self.pdf.resolve(gs_dict["LJ"]))
+                    if "ML" in gs_dict: st.miter_limit = float(self.pdf.resolve(gs_dict["ML"]))
+
+            elif op == "w" and args: st.line_width = float(args[-1])
+            elif op == "J" and args: st.line_cap = int(args[-1])
+            elif op == "j" and args: st.line_join = int(args[-1])
+            elif op == "M" and args: st.miter_limit = float(args[-1])
+            elif op == "d" and len(args) >= 2:
+                st.dash_array = [float(x) for x in args[-2]] if isinstance(args[-2], list) else []
+                st.dash_phase = float(args[-1])
+
+            elif op == "g" and args:
+                v = max(0.0, min(1.0, float(args[-1])))
+                st.fill_cs = "DeviceGray"
+                st.fill_rgb = (v, v, v)
+            elif op == "G" and args:
+                v = max(0.0, min(1.0, float(args[-1])))
+                st.stroke_cs = "DeviceGray"
+                st.stroke_rgb = (v, v, v)
+            elif op == "rg" and len(args) >= 3:
+                st.fill_cs = "DeviceRGB"
+                st.fill_rgb = (
+                    max(0.0, min(1.0, float(args[-3]))),
+                    max(0.0, min(1.0, float(args[-2]))),
+                    max(0.0, min(1.0, float(args[-1]))),
+                )
+            elif op == "RG" and len(args) >= 3:
+                st.stroke_cs = "DeviceRGB"
+                st.stroke_rgb = (
+                    max(0.0, min(1.0, float(args[-3]))),
+                    max(0.0, min(1.0, float(args[-2]))),
+                    max(0.0, min(1.0, float(args[-1]))),
+                )
+            elif op == "k" and len(args) >= 4:
+                st.fill_cs = "DeviceCMYK"
+                st.fill_rgb = cmyk_to_rgb(float(args[-4]), float(args[-3]), float(args[-2]), float(args[-1]))
+            elif op == "K" and len(args) >= 4:
+                st.stroke_cs = "DeviceCMYK"
+                st.stroke_rgb = cmyk_to_rgb(float(args[-4]), float(args[-3]), float(args[-2]), float(args[-1]))
+            elif op == "cs" and args:
+                cname = str(args[-1])
+                cs_obj = self.pdf.resolve(res_cs.get(cname)) if isinstance(res_cs, dict) else None
+                st.fill_cs = cs_obj if cs_obj is not None else cname
+            elif op == "CS" and args:
+                cname = str(args[-1])
+                cs_obj = self.pdf.resolve(res_cs.get(cname)) if isinstance(res_cs, dict) else None
+                st.stroke_cs = cs_obj if cs_obj is not None else cname
+            elif op in ("sc", "scn") and args:
+                st.fill_rgb = self._eval_sc_color(st.fill_cs, args)
+            elif op in ("SC", "SCN") and args:
+                st.stroke_rgb = self._eval_sc_color(st.stroke_cs, args)
+
+            elif op == "sh" and args and isinstance(res_sh, dict):
+                sh_dict = self.pdf.resolve(res_sh.get(str(args[-1])))
                 if isinstance(sh_dict, dict):
                     self._paint_shading(sh_dict, st, out_nodes, cairo_ctx, emit_svg, analytic_mode)
 
-            elif op == "Do" and args:
-                xobj = get_res("XObject", str(args[-1]))
+            elif op == "Do" and args and isinstance(res_xo, dict):
+                xobj = self.pdf.resolve(res_xo.get(str(args[-1])))
                 if isinstance(xobj, PDFStream):
                     sub = str(self.pdf.resolve(xobj.dict.get("Subtype", "")))
                     if sub == "Form":
                         self._exec_form(xobj, st, out_nodes, cairo_ctx, emit_svg, analytic_mode)
                     elif sub == "Image":
-                        self._paint_image(xobj, st, out_nodes, cairo_ctx, emit_svg)
+                        self._paint_image(xobj, st, out_nodes, cairo_ctx, emit_svg, analytic_mode)
 
             elif op == "BT":
                 in_text = True
-                tm = (1.0, 0.0, 0.0, 1.0, 0.0, 0.0)
-                tlm = (1.0, 0.0, 0.0, 1.0, 0.0, 0.0)
+                tm = tlm = (1.0, 0.0, 0.0, 1.0, 0.0, 0.0)
             elif op == "ET":
                 in_text = False
             elif op == "Tf" and len(args) >= 2:
@@ -1980,30 +2187,37 @@ class AIToQtSVGConverter:
             elif op == "Tw" and args: st.word_space = float(args[-1])
             elif op == "Tz" and args: st.horiz_scale = float(args[-1])
             elif op == "TL" and args: st.leading = float(args[-1])
-            elif op == "Ts" and args: st.text_rise = float(args[-1])
-            elif op == "Tr" and args: st.render_mode = int(args[-1])
             elif op == "Tm" and len(args) >= 6:
-                tm = tuple(float(a) for a in args[-6:])
-                tlm = tm
+                tm = tlm = (
+                    float(args[-6]), float(args[-5]),
+                    float(args[-4]), float(args[-3]),
+                    float(args[-2]), float(args[-1]),
+                )
             elif op in ("Td", "TD") and len(args) >= 2:
                 tx, ty = float(args[-2]), float(args[-1])
-                if op == "TD": st.leading = -ty
-                tlm = mat_mul(tlm, (1.0, 0.0, 0.0, 1.0, tx, ty))
-                tm = tlm
+                if op == "TD":
+                    st.leading = -ty
+                tlm = tm = mat_mul(tlm, (1.0, 0.0, 0.0, 1.0, tx, ty))
             elif op == "T*":
-                tlm = mat_mul(tlm, (1.0, 0.0, 0.0, 1.0, 0.0, -st.leading))
-                tm = tlm
+                tlm = tm = mat_mul(tlm, (1.0, 0.0, 0.0, 1.0, 0.0, -st.leading))
             elif op in ("Tj", "TJ", "'", '"') and in_text:
                 if op in ("'", '"'):
-                    tlm = mat_mul(tlm, (1.0, 0.0, 0.0, 1.0, 0.0, -st.leading))
-                    tm = tlm
-                tm = self._paint_text(op, args, tm, st, resources, out_nodes, cairo_ctx, emit_svg)
+                    tlm = tm = mat_mul(tlm, (1.0, 0.0, 0.0, 1.0, 0.0, -st.leading))
+                tm = self._paint_text(op, args, tm, st, res_fn, out_nodes, cairo_ctx, emit_svg)
 
     # --- Direct Shading Block Optimizer ---
+
+    _SHADING_PATH_OPS = frozenset(("m", "l", "c", "v", "y", "h", "re"))
+    _SHADING_META_OPS = frozenset((
+        "cm", "g", "G", "rg", "RG", "gs", "BX", "EX",
+        "Tc", "Tw", "Ts", "Tz", "Tr", "TL", "w", "M", "j", "J", "d",
+    ))
 
     def _find_direct_shading_blocks(self, ops: List[Tuple[str, List[Any]]]) -> Dict[int, int]:
         ranges: Dict[int, int] = {}
         n = len(ops)
+        path_ops = self._SHADING_PATH_OPS
+        meta_ops = self._SHADING_META_OPS
         i = 0
         while i < n:
             if ops[i][0] != "q":
@@ -2026,9 +2240,9 @@ class AIToQtSVGConverter:
                 elif op == "Q":
                     depth -= 1
                 elif path_phase:
-                    if op in ("m", "l", "c", "v", "y", "h", "re"):
+                    if op in path_ops:
                         has_path = True
-                    elif op in ("W", "W*") and clip_op is None:
+                    elif (op == "W" or op == "W*") and clip_op is None:
                         clip_op = op
                     elif op == "n" and clip_op is not None:
                         path_phase = False
@@ -2041,9 +2255,7 @@ class AIToQtSVGConverter:
                         if sh_count > 1:
                             valid = False
                             break
-                    elif op in ("cm", "g", "G", "rg", "RG", "gs", "BX", "EX", "Tc", "Tw", "Ts", "Tz", "Tr", "TL", "w", "M", "j", "J", "d"):
-                        pass
-                    else:
+                    elif op not in meta_ops:
                         valid = False
                         break
                 j += 1
@@ -2057,49 +2269,51 @@ class AIToQtSVGConverter:
     def _exec_direct_shading_block(
         self,
         block_ops: List[Tuple[str, List[Any]]],
-        resources: Dict[str, Any],
+        res_gs: Any,
+        res_sh: Any,
         outer_st: GState,
         out_nodes: List[Any],
         cairo_ctx: Optional[cairo.Context],
         emit_svg: bool,
         analytic_mode: Optional[Tuple[str, float]],
     ) -> None:
-        st = outer_st.clone()
+        ctm = outer_st.ctm
+        fill_alpha = outer_st.fill_alpha
+        blend_mode = outer_st.blend_mode
         pb = PathBuilder()
         fill_rule = "nonzero"
         sh_name = None
-        sh_ctm = st.ctm
+        sh_ctm = ctm
 
         for op, args in block_ops[1:-1]:
             if op == "m" and len(args) >= 2: pb.move_to(float(args[-2]), float(args[-1]))
             elif op == "l" and len(args) >= 2: pb.line_to(float(args[-2]), float(args[-1]))
-            elif op == "c" and len(args) >= 6: pb.curve_to(*(float(a) for a in args[-6:]))
-            elif op == "v" and len(args) >= 4: pb.curve_v(*(float(a) for a in args[-4:]))
-            elif op == "y" and len(args) >= 4: pb.curve_y(*(float(a) for a in args[-4:]))
+            elif op == "c" and len(args) >= 6:
+                pb.curve_to(float(args[-6]), float(args[-5]), float(args[-4]), float(args[-3]), float(args[-2]), float(args[-1]))
+            elif op == "v" and len(args) >= 4:
+                pb.curve_v(float(args[-4]), float(args[-3]), float(args[-2]), float(args[-1]))
+            elif op == "y" and len(args) >= 4:
+                pb.curve_y(float(args[-4]), float(args[-3]), float(args[-2]), float(args[-1]))
             elif op == "h": pb.close()
-            elif op == "re" and len(args) >= 4: pb.rect(*(float(a) for a in args[-4:]))
+            elif op == "re" and len(args) >= 4:
+                pb.rect(float(args[-4]), float(args[-3]), float(args[-2]), float(args[-1]))
             elif op == "W*": fill_rule = "evenodd"
             elif op == "cm" and len(args) >= 6:
-                st.ctm = mat_mul(st.ctm, tuple(float(a) for a in args[-6:]))
-            elif op == "gs" and args:
-                cat = self.pdf.resolve(resources.get("ExtGState"))
-                if isinstance(cat, dict):
-                    gs_dict = self.pdf.resolve(cat.get(str(args[-1])))
-                    if isinstance(gs_dict, dict):
-                        if "ca" in gs_dict: st.fill_alpha = float(self.pdf.resolve(gs_dict["ca"]))
-                        if "BM" in gs_dict:
-                            bm_val = self.pdf.resolve(gs_dict["BM"])
-                            st.blend_mode = str(bm_val[0]) if isinstance(bm_val, list) else str(bm_val)
+                ctm = mat_mul(ctm, (float(args[-6]), float(args[-5]), float(args[-4]), float(args[-3]), float(args[-2]), float(args[-1])))
+            elif op == "gs" and args and isinstance(res_gs, dict):
+                gs_dict = self.pdf.resolve(res_gs.get(str(args[-1])))
+                if isinstance(gs_dict, dict):
+                    if "ca" in gs_dict: fill_alpha = float(self.pdf.resolve(gs_dict["ca"]))
+                    if "BM" in gs_dict:
+                        bm_val = self.pdf.resolve(gs_dict["BM"])
+                        blend_mode = str(bm_val[0]) if isinstance(bm_val, list) else str(bm_val)
             elif op == "sh" and args:
                 sh_name = str(args[-1])
-                sh_ctm = st.ctm
+                sh_ctm = ctm
 
-        if sh_name is None or pb.is_empty():
+        if sh_name is None or pb.is_empty() or not isinstance(res_sh, dict):
             return
-        sh_cat = self.pdf.resolve(resources.get("Shading"))
-        if not isinstance(sh_cat, dict):
-            return
-        sh_dict = self.pdf.resolve(sh_cat.get(sh_name))
+        sh_dict = self.pdf.resolve(res_sh.get(sh_name))
         if not isinstance(sh_dict, dict):
             return
 
@@ -2108,14 +2322,12 @@ class AIToQtSVGConverter:
             if pat is not None:
                 cairo_ctx.save()
                 pb.apply_to_cairo(cairo_ctx, outer_st.ctm)
-                cairo_ctx.set_fill_rule(
-                    cairo.FILL_RULE_EVEN_ODD if fill_rule == "evenodd" else cairo.FILL_RULE_WINDING
-                )
+                cairo_ctx.set_fill_rule(cairo.FILL_RULE_EVEN_ODD if fill_rule == "evenodd" else cairo.FILL_RULE_WINDING)
                 cairo_ctx.set_source(pat)
-                cairo_ctx.set_operator(CAIRO_BLEND_MODES.get(st.blend_mode, cairo.OPERATOR_OVER))
-                if st.fill_alpha < 0.999:
+                cairo_ctx.set_operator(CAIRO_BLEND_MODES.get(blend_mode, cairo.OPERATOR_OVER))
+                if fill_alpha < 0.999:
                     cairo_ctx.clip()
-                    cairo_ctx.paint_with_alpha(st.fill_alpha)
+                    cairo_ctx.paint_with_alpha(fill_alpha)
                 else:
                     cairo_ctx.fill()
                 cairo_ctx.restore()
@@ -2129,13 +2341,12 @@ class AIToQtSVGConverter:
                     style_attrs: List[str] = []
                     if fill_rule == "evenodd":
                         style_attrs.append('fill-rule="evenodd"')
-                    if analytic_mode is None and st.fill_alpha < 0.999:
-                        style_attrs.append(f'fill-opacity="{fmt(st.fill_alpha, 4)}"')
+                    if (analytic_mode is None or analytic_mode[0] in ("Invert", "AlphaMask", "AlphaMaskInvert")) and fill_alpha < 0.999:
+                        style_attrs.append(f'fill-opacity="{fmt(fill_alpha, 4)}"')
                     out_nodes.append(PathNode(
                         cmds=svg_cmds, bbox=eff_bbox, style_attrs=style_attrs,
-                        fill_grad_id=gid, clips=clip_mids
+                        fill_grad_id=gid, clips=clip_mids,
                     ))
-                    self.stats["direct_shadings"] += 1
 
     # --- Color Evaluation ---
 
@@ -2146,14 +2357,14 @@ class AIToQtSVGConverter:
             if cname == "Separation" and nums:
                 return eval_separation_color(self.pdf, cs, nums[-1])
             if cname == "ICCBased" and len(nums) >= 3:
-                return tuple(max(0.0, min(1.0, v)) for v in nums[:3])
+                return (max(0.0, min(1.0, nums[0])), max(0.0, min(1.0, nums[1])), max(0.0, min(1.0, nums[2])))
         if len(nums) == 1:
             g = max(0.0, min(1.0, nums[0]))
             return (g, g, g)
         if len(nums) == 3:
-            return tuple(max(0.0, min(1.0, v)) for v in nums)
+            return (max(0.0, min(1.0, nums[0])), max(0.0, min(1.0, nums[1])), max(0.0, min(1.0, nums[2])))
         if len(nums) >= 4:
-            return cmyk_to_rgb(*nums[:4])
+            return cmyk_to_rgb(nums[0], nums[1], nums[2], nums[3])
         return (0.0, 0.0, 0.0)
 
     def _transform_color_analytic(
@@ -2162,6 +2373,12 @@ class AIToQtSVGConverter:
         if analytic_mode is None:
             return (rgb_to_hex(*rgb), alpha)
         bm, ca = analytic_mode
+        if bm == "Invert":
+            return (rgb_to_hex(1.0 - rgb[0], 1.0 - rgb[1], 1.0 - rgb[2]), alpha)
+        if bm == "AlphaMask":
+            return ("#fff", alpha)
+        if bm == "AlphaMaskInvert":
+            return ("#000", alpha)
         gray = (rgb[0] + rgb[1] + rgb[2]) / 3.0
         if bm == "Multiply": return ("#000", max(0.0, min(1.0, alpha * ca * (1.0 - gray))))
         if bm == "Screen": return ("#fff", max(0.0, min(1.0, alpha * ca * gray)))
@@ -2192,9 +2409,7 @@ class AIToQtSVGConverter:
             pb.apply_to_cairo(cairo_ctx, st.ctm)
             if do_fill:
                 cairo_ctx.set_source_rgba(st.fill_rgb[0], st.fill_rgb[1], st.fill_rgb[2], st.fill_alpha)
-                cairo_ctx.set_fill_rule(
-                    cairo.FILL_RULE_EVEN_ODD if fill_rule == "evenodd" else cairo.FILL_RULE_WINDING
-                )
+                cairo_ctx.set_fill_rule(cairo.FILL_RULE_EVEN_ODD if fill_rule == "evenodd" else cairo.FILL_RULE_WINDING)
                 if do_stroke: cairo_ctx.fill_preserve()
                 else: cairo_ctx.fill()
             if do_stroke:
@@ -2253,7 +2468,6 @@ class AIToQtSVGConverter:
                     attrs.append(f'stroke-dashoffset="{fmt(st.dash_phase * scale_f, 2)}"')
 
         out_nodes.append(PathNode(cmds=svg_cmds, bbox=eff_bbox, style_attrs=attrs, clips=clip_mids))
-        self.stats["paths"] += 1
 
     # --- Paint Shading ---
 
@@ -2286,17 +2500,16 @@ class AIToQtSVGConverter:
             rx, ry, rw, rh = bx0 - 1, by0 - 1, (bx1 - bx0) + 2, (by1 - by0) + 2
         else:
             rx, ry, rw, rh = 0.0, 0.0, self.width, self.height
-        raw_bbox = (rx, ry, rx + rw, ry + rh)
-        clip_mids, eff_bbox = self._clip_ids_and_bbox(raw_bbox, st.clips)
+        clip_mids, eff_bbox = self._clip_ids_and_bbox((rx, ry, rx + rw, ry + rh), st.clips)
         if eff_bbox is None:
             return
         out_nodes.append(RectNode(
             x=rx, y=ry, w=rw, h=rh, bbox=eff_bbox, fill_grad_id=gid,
-            fill_opacity=(st.fill_alpha if analytic_mode is None else 1.0),
+            fill_opacity=(st.fill_alpha if (analytic_mode is None or analytic_mode[0] in ("Invert", "AlphaMask", "AlphaMaskInvert")) else 1.0),
             clips=clip_mids,
         ))
 
-    # --- Paint Image XObject (auto-trims transparent borders!) ---
+    # --- Paint Image XObject ---
 
     def _paint_image(
         self,
@@ -2305,11 +2518,11 @@ class AIToQtSVGConverter:
         out_nodes: List[Any],
         cairo_ctx: Optional[cairo.Context],
         emit_svg: bool,
+        analytic_mode: Optional[Tuple[str, float]] = None,
     ) -> None:
         pil_im = decode_pdf_image(self.pdf, img_stm)
         iw, ih = pil_im.size
-        m_img_to_unit = (1.0 / iw, 0.0, 0.0, -1.0 / ih, 0.0, 1.0)
-        m_img_to_svg = mat_mul(st.ctm, m_img_to_unit)
+        m_img_to_svg = mat_mul(st.ctm, (1.0 / iw, 0.0, 0.0, -1.0 / ih, 0.0, 1.0))
 
         img_has_own_smask = img_stm.dict.get("SMask") is not None
         apply_gs_smask = (st.smask is not None) and (not img_has_own_smask)
@@ -2319,15 +2532,18 @@ class AIToQtSVGConverter:
             cairo_ctx.save()
             cairo_ctx.set_operator(CAIRO_BLEND_MODES.get(st.blend_mode, cairo.OPERATOR_OVER))
             if apply_gs_smask:
-                mask_surf = self._render_cairo_smask(st.smask)
+                smask_res = self._render_cairo_smask(st.smask)
                 cairo_ctx.push_group()
                 cairo_ctx.transform(cairo.Matrix(*m_img_to_svg))
                 cairo_ctx.set_source_surface(surf, 0, 0)
                 cairo_ctx.paint()
                 cairo_ctx.pop_group_to_source()
                 cairo_ctx.identity_matrix()
-                if mask_surf is not None: cairo_ctx.mask_surface(mask_surf, 0, 0)
-                else: cairo_ctx.paint_with_alpha(st.fill_alpha)
+                if smask_res is not None:
+                    mask_surf, mx0, my0 = smask_res
+                    cairo_ctx.mask_surface(mask_surf, mx0 - self.surf_ox, my0 - self.surf_oy)
+                else:
+                    cairo_ctx.paint_with_alpha(st.fill_alpha)
             else:
                 cairo_ctx.transform(cairo.Matrix(*m_img_to_svg))
                 cairo_ctx.set_source_surface(surf, 0, 0)
@@ -2338,7 +2554,6 @@ class AIToQtSVGConverter:
         if not emit_svg:
             return
 
-        # Trim fully transparent padding around the image so it never bleeds into adjacent icon cells!
         rgba = np.array(pil_im, dtype=np.uint8)
         ys, xs = np.where(rgba[:, :, 3] > 0)
         if ys.size == 0:
@@ -2346,8 +2561,18 @@ class AIToQtSVGConverter:
         ty0, ty1 = int(ys.min()), int(ys.max()) + 1
         tx0, tx1 = int(xs.min()), int(xs.max()) + 1
         trimmed = np.ascontiguousarray(rgba[ty0:ty1, tx0:tx1])
+        if analytic_mode is not None:
+            am = analytic_mode[0]
+            if am == "Invert":
+                trimmed = trimmed.copy()
+                trimmed[:, :, :3] = 255 - trimmed[:, :, :3]
+            elif am == "AlphaMask":
+                trimmed = trimmed.copy()
+                trimmed[:, :, :3] = 255
+            elif am == "AlphaMaskInvert":
+                trimmed = trimmed.copy()
+                trimmed[:, :, :3] = 0
         tw, th = tx1 - tx0, ty1 - ty0
-        # Shift image origin in pixel space by (tx0, ty0)
         m_trimmed = mat_mul(m_img_to_svg, (1.0, 0.0, 0.0, 1.0, float(tx0), float(ty0)))
 
         pts = [mat_apply(m_trimmed, px, py) for px in (0.0, float(tw)) for py in (0.0, float(th))]
@@ -2356,43 +2581,109 @@ class AIToQtSVGConverter:
         if eff_bbox is None:
             return
 
-        smask_id = self._build_svg_smask(st.smask, st.ctm) if apply_gs_smask else None
+        smask_id = self._build_svg_smask(st.smask) if apply_gs_smask else None
         out_nodes.append(ImageNode(
             rgba=trimmed, matrix=m_trimmed, bbox=eff_bbox,
             opacity=st.fill_alpha, clips=clip_mids, smask_id=smask_id,
         ))
-        self.stats["images"] += 1
 
-    def _build_svg_smask(self, smask_dict: Any, ctm: Tuple[float, ...]) -> Optional[str]:
+    def _parse_smask_params(
+        self, smask_dict: Dict[str, Any]
+    ) -> Tuple[str, Tuple[float, float, float], bool, Any]:
+        """Parse PDF Soft-Mask subtype (/S), backdrop color (/BC), and transfer function (/TR)."""
+        subtype = str(self.pdf.resolve(smask_dict.get("S", "Luminosity")))
+        bc_raw = self.pdf.resolve(smask_dict.get("BC"))
+        if isinstance(bc_raw, list) and len(bc_raw) >= 3:
+            bc = (
+                max(0.0, min(1.0, float(self.pdf.resolve(bc_raw[0])))),
+                max(0.0, min(1.0, float(self.pdf.resolve(bc_raw[1])))),
+                max(0.0, min(1.0, float(self.pdf.resolve(bc_raw[2])))),
+            )
+        elif isinstance(bc_raw, list) and len(bc_raw) == 1:
+            g = max(0.0, min(1.0, float(self.pdf.resolve(bc_raw[0]))))
+            bc = (g, g, g)
+        else:
+            bc = (0.0, 0.0, 0.0)
+
+        tr_obj = self.pdf.resolve(smask_dict.get("TR"))
+        is_invert = False
+        if isinstance(tr_obj, PDFStream):
+            ft = int(self.pdf.resolve(tr_obj.dict.get("FunctionType", -1)))
+            if ft == 4:
+                code = tr_obj.get_data(self.pdf).decode("latin1", errors="ignore").strip()
+                if re.fullmatch(r"\{\s*1(?:\.0+)?\s+exch\s+sub\s*\}", code):
+                    is_invert = True
+        elif isinstance(tr_obj, dict):
+            if int(self.pdf.resolve(tr_obj.get("FunctionType", -1))) == 2:
+                c0 = self.pdf.resolve(tr_obj.get("C0", [0.0]))
+                c1 = self.pdf.resolve(tr_obj.get("C1", [1.0]))
+                n_exp = float(self.pdf.resolve(tr_obj.get("N", 1.0)))
+                if isinstance(c0, list) and isinstance(c1, list) and c0 and c1:
+                    if abs(float(c0[0]) - 1.0) < 1e-4 and abs(float(c1[0])) < 1e-4 and abs(n_exp - 1.0) < 1e-4:
+                        is_invert = True
+        return (subtype, bc, is_invert, tr_obj)
+
+    @staticmethod
+    def _mask_visible_bbox(nodes: List[Any]) -> Optional[Tuple[float, float, float, float]]:
+        """Union bbox of all non-pure-black mask primitives (i.e. regions with non-zero visibility)."""
+        vis: Optional[Tuple[float, float, float, float]] = None
+        for n in nodes:
+            if isinstance(n, GroupNode):
+                vis = bbox_union(vis, AIToQtSVGConverter._mask_visible_bbox(n.children))
+            elif isinstance(n, PathNode):
+                if n.fill_grad_id is None:
+                    has_nonblack_fill = any(a.startswith("fill=") and a not in ('fill="#000"', 'fill="none"') for a in n.style_attrs)
+                    has_nonblack_stroke = any(a.startswith("stroke=") and a not in ('stroke="#000"', 'stroke="none"') for a in n.style_attrs)
+                    if not has_nonblack_fill and not has_nonblack_stroke:
+                        continue
+                vis = bbox_union(vis, n.bbox)
+            else:
+                vis = bbox_union(vis, n.bbox)
+        return vis
+
+    def _build_svg_smask(self, smask_dict: Any) -> Optional[str]:
         if not isinstance(smask_dict, dict):
             return None
         g_form = self.pdf.resolve(smask_dict.get("G"))
         if not isinstance(g_form, PDFStream):
             return None
-        bbox_arr = self.pdf.resolve(g_form.dict.get("BBox"))
         fmat = self.pdf.resolve(g_form.dict.get("Matrix"))
-        m = tuple(float(v) for v in fmat) if isinstance(fmat, list) and len(fmat) == 6 else (1, 0, 0, 1, 0, 0)
-        root_ctm = (1.0, 0.0, 0.0, -1.0, -self.x0, self.y1)
-        form_ctm = mat_mul(root_ctm, m)
-
+        m = tuple(float(v) for v in fmat) if isinstance(fmat, list) and len(fmat) == 6 else (1.0, 0.0, 0.0, 1.0, 0.0, 0.0)
+        form_ctm = mat_mul((1.0, 0.0, 0.0, -1.0, -self.x0, self.y1), m)
         res = self.pdf.resolve(g_form.dict.get("Resources", {})) or {}
+
+        subtype, bc, is_invert, _tr = self._parse_smask_params(smask_dict)
+        if subtype == "Alpha":
+            eff_bc = (1.0, 1.0, 1.0) if is_invert else (0.0, 0.0, 0.0)
+            mask_mode: Optional[Tuple[str, float]] = ("AlphaMaskInvert", 1.0) if is_invert else ("AlphaMask", 1.0)
+        else:
+            # Exact algebraic identity: 1 - over(G, BC) == over(1 - G, 1 - BC)
+            eff_bc = (1.0 - bc[0], 1.0 - bc[1], 1.0 - bc[2]) if is_invert else bc
+            mask_mode = ("Invert", 1.0) if is_invert else None
+
         sub_nodes: List[Any] = []
-        self._exec_stream(g_form.get_data(self.pdf), res, GState(ctm=form_ctm), sub_nodes, cairo_ctx=None, emit_svg=True)
+        self._exec_ops(
+            g_form.get_ops(self.pdf), res, GState(ctm=form_ctm), sub_nodes,
+            cairo_ctx=None, emit_svg=True, analytic_mode=mask_mode,
+        )
+        mx0, my0, mx1, my1 = self._form_svg_bbox(g_form, form_ctm)
+        if max(eff_bc) > 1e-4:
+            rx0, ry0, rx1, ry1 = mx0 - 1.0, my0 - 1.0, mx1 + 1.0, my1 + 1.0
+            bg_cmds = [("M", rx0, ry0), ("L", rx1, ry0), ("L", rx1, ry1), ("L", rx0, ry1), ("Z",)]
+            sub_nodes.insert(0, PathNode(
+                cmds=bg_cmds, bbox=(rx0, ry0, rx1, ry1),
+                style_attrs=[f'fill="{rgb_to_hex(*eff_bc)}"'],
+            ))
         if not sub_nodes:
             return None
 
-        if isinstance(bbox_arr, list) and len(bbox_arr) == 4:
-            bx0, by0, bx1, by1 = [float(self.pdf.resolve(v)) for v in bbox_arr]
-            pts = [mat_apply(form_ctm, x, y) for x in (bx0, bx1) for y in (by0, by1)]
-            mx0, my0 = min(p[0] for p in pts), min(p[1] for p in pts)
-            mx1, my1 = max(p[0] for p in pts), max(p[1] for p in pts)
-        else:
-            mx0, my0, mx1, my1 = 0.0, 0.0, self.width, self.height
-
+        vis_bbox = self._mask_visible_bbox(sub_nodes)
         self._mask_counter += 1
         mid = f"m{self._mask_counter}"
-        self.masks[mid] = MaskDef(mid=mid, bx0=mx0, by0=my0, bx1=mx1, by1=my1, sub_nodes=sub_nodes)
-        self.stats["masks_created"] += 1
+        self.masks[mid] = MaskDef(
+            mid=mid, bx0=mx0, by0=my0, bx1=mx1, by1=my1,
+            sub_nodes=sub_nodes, visible_bbox=vis_bbox,
+        )
         return mid
 
     # --- Execute Form XObject ---
@@ -2405,6 +2696,21 @@ class AIToQtSVGConverter:
             return (min(p[0] for p in pts), min(p[1] for p in pts), max(p[0] for p in pts), max(p[1] for p in pts))
         return (0.0, 0.0, self.width, self.height)
 
+    def _form_pixel_crop(
+        self, form_stm: PDFStream, form_ctm: Tuple[float, ...], clips: List[ClipItem]
+    ) -> Tuple[int, int, int, int]:
+        fx0, fy0, fx1, fy1 = self._form_svg_bbox(form_stm, form_ctm)
+        for clip in clips:
+            fx0 = max(fx0, clip.bbox[0]); fy0 = max(fy0, clip.bbox[1])
+            fx1 = min(fx1, clip.bbox[2]); fy1 = min(fy1, clip.bbox[3])
+        fx0 = max(0.0, fx0 - 2.0); fy0 = max(0.0, fy0 - 2.0)
+        fx1 = min(self.width, fx1 + 2.0); fy1 = min(self.height, fy1 + 2.0)
+        px0 = max(0, int(math.floor(fx0 * self.scale)))
+        py0 = max(0, int(math.floor(fy0 * self.scale)))
+        px1 = min(self.px_w, int(math.ceil(fx1 * self.scale)))
+        py1 = min(self.px_h, int(math.ceil(fy1 * self.scale)))
+        return (px0, py0, px1, py1)
+
     def _exec_form(
         self,
         form_stm: PDFStream,
@@ -2416,27 +2722,21 @@ class AIToQtSVGConverter:
     ) -> None:
         d = form_stm.dict
         fmat_raw = self.pdf.resolve(d.get("Matrix"))
-        fmat = tuple(float(self.pdf.resolve(v)) for v in fmat_raw) if isinstance(fmat_raw, list) and len(fmat_raw) == 6 else (1.0, 0.0, 0.0, 1.0, 0.0, 0.0)
+        fmat = (
+            tuple(float(self.pdf.resolve(v)) for v in fmat_raw)
+            if isinstance(fmat_raw, list) and len(fmat_raw) == 6
+            else (1.0, 0.0, 0.0, 1.0, 0.0, 0.0)
+        )
         form_ctm = mat_mul(st.ctm, fmat)
         form_res = self.pdf.resolve(d.get("Resources", {})) or {}
-        form_raw = form_stm.get_data(self.pdf)
+        form_ops = form_stm.get_ops(self.pdf)
 
         bm = st.blend_mode
         ca = st.fill_alpha
 
         # --- CASE 1: Non-Normal Blend Mode ---
-        if bm != "Normal" and emit_svg and cairo_ctx is not None:
-            fx0, fy0, fx1, fy1 = self._form_svg_bbox(form_stm, form_ctm)
-            for clip in st.clips:
-                fx0 = max(fx0, clip.bbox[0]); fy0 = max(fy0, clip.bbox[1])
-                fx1 = min(fx1, clip.bbox[2]); fy1 = min(fy1, clip.bbox[3])
-            fx0 = max(0.0, fx0 - 2.0); fy0 = max(0.0, fy0 - 2.0)
-            fx1 = min(self.width, fx1 + 2.0); fy1 = min(self.height, fy1 + 2.0)
-
-            px0 = max(0, int(math.floor(fx0 * self.scale)))
-            py0 = max(0, int(math.floor(fy0 * self.scale)))
-            px1 = min(self.px_w, int(math.ceil(fx1 * self.scale)))
-            py1 = min(self.px_h, int(math.ceil(fy1 * self.scale)))
+        if bm != "Normal" and emit_svg and cairo_ctx is not None and self.surface is not None:
+            px0, py0, px1, py1 = self._form_pixel_crop(form_stm, form_ctm, st.clips)
             cw, ch = px1 - px0, py1 - py0
             if cw <= 0 or ch <= 0:
                 return
@@ -2447,17 +2747,20 @@ class AIToQtSVGConverter:
             src_ctx.scale(self.scale, self.scale)
             self._apply_clips_to_cairo(src_ctx, st.clips)
 
+            saved_surf, saved_ctx, saved_ox, saved_oy = self.surface, self.ctx, self.surf_ox, self.surf_oy
+            self.surface, self.ctx, self.surf_ox, self.surf_oy = src_surf, src_ctx, px0, py0
             if ca < 0.999:
                 src_ctx.push_group()
-            self._exec_stream(form_raw, form_res, GState(ctm=form_ctm), [], cairo_ctx=src_ctx, emit_svg=False)
+            self._exec_ops(form_ops, form_res, GState(ctm=form_ctm), [], cairo_ctx=src_ctx, emit_svg=False)
             if ca < 0.999:
                 src_ctx.pop_group_to_source()
                 src_ctx.paint_with_alpha(ca)
+            self.surface, self.ctx, self.surf_ox, self.surf_oy = saved_surf, saved_ctx, saved_ox, saved_oy
 
             self.surface.flush()
             bg_surf = cairo.ImageSurface(cairo.FORMAT_ARGB32, cw, ch)
             bg_ctx = cairo.Context(bg_surf)
-            bg_ctx.set_source_surface(self.surface, -px0, -py0)
+            bg_ctx.set_source_surface(self.surface, self.surf_ox - px0, self.surf_oy - py0)
             bg_ctx.set_operator(cairo.OPERATOR_SOURCE)
             bg_ctx.paint()
 
@@ -2466,41 +2769,37 @@ class AIToQtSVGConverter:
             a_s = S_pre[:, :, 3]
             a_b = B_pre[:, :, 3]
 
-            # Update live Cairo canvas with exact PDF 1.4 blend
+            # Update live Cairo backdrop with exact PDF 1.4 blend (clipped to tight crop)
+            dx_px = px0 - self.surf_ox
+            dy_px = py0 - self.surf_oy
             cairo_ctx.save()
             cairo_ctx.identity_matrix()
             cairo_ctx.set_operator(CAIRO_BLEND_MODES.get(bm, cairo.OPERATOR_OVER))
-            cairo_ctx.set_source_surface(src_surf, px0, py0)
-            cairo_ctx.paint()
+            cairo_ctx.set_source_surface(src_surf, dx_px, dy_px)
+            cairo_ctx.rectangle(dx_px, dy_px, cw, ch)
+            cairo_ctx.fill()
             cairo_ctx.restore()
 
             active_mask = a_s > 0.02
             if not np.any(active_mask):
                 return
 
-            # Try Analytic Pure-Vector Conversion first
+            # Analytic pure-vector conversion for grayscale Multiply/Screen/HardLight on opaque backdrop
             candidate_analytic = self._check_form_analytic_blend(form_stm, bm, ca)
-            if candidate_analytic is not None:
-                if float(np.mean(a_b[active_mask] >= 0.96)) >= 0.985:
-                    sub_nodes: List[Any] = []
-                    self._exec_stream(
-                        form_raw, form_res, GState(ctm=form_ctm, clips=list(st.clips)),
-                        sub_nodes, cairo_ctx=None, emit_svg=True, analytic_mode=candidate_analytic
-                    )
-                    out_nodes.extend(sub_nodes)
-                    self.stats["analytic_blends"] += 1
-                    return
+            if candidate_analytic is not None and float(np.mean(a_b[active_mask] >= 0.96)) >= 0.985:
+                sub_nodes: List[Any] = []
+                self._exec_ops(
+                    form_ops, form_res, GState(ctm=form_ctm, clips=list(st.clips)),
+                    sub_nodes, cairo_ctx=None, emit_svg=True, analytic_mode=candidate_analytic,
+                )
+                out_nodes.extend(sub_nodes)
+                return
 
-            # Exact Normal-Blend Equivalent Layer Theorem
-            res_surf = cairo.ImageSurface(cairo.FORMAT_ARGB32, cw, ch)
-            res_ctx = cairo.Context(res_surf)
-            res_ctx.set_source_surface(bg_surf, 0, 0)
-            res_ctx.set_operator(cairo.OPERATOR_SOURCE)
-            res_ctx.paint()
-            res_ctx.set_source_surface(src_surf, 0, 0)
-            res_ctx.set_operator(CAIRO_BLEND_MODES.get(bm, cairo.OPERATOR_OVER))
-            res_ctx.paint()
-            R_pre = cairo_surface_to_premul_rgba(res_surf)
+            # Exact Normal-Blend Equivalent Layer Theorem (reuse bg_surf in-place for R_pre)
+            bg_ctx.set_source_surface(src_surf, 0, 0)
+            bg_ctx.set_operator(CAIRO_BLEND_MODES.get(bm, cairo.OPERATOR_OVER))
+            bg_ctx.paint()
+            R_pre = cairo_surface_to_premul_rgba(bg_surf)
 
             nz = a_s > 1e-4
             a_s3 = a_s[:, :, None]
@@ -2518,88 +2817,130 @@ class AIToQtSVGConverter:
             tx0, tx1 = int(xs.min()), int(xs.max()) + 1
             cropped = np.ascontiguousarray(out_rgba[ty0:ty1, tx0:tx1])
 
-            ix = (px0 + tx0) / self.scale
-            iy = (py0 + ty0) / self.scale
-            iw_svg = (tx1 - tx0) / self.scale
-            ih_svg = (ty1 - ty0) / self.scale
             inv_s = 1.0 / self.scale
+            ix = (px0 + tx0) * inv_s
+            iy = (py0 + ty0) * inv_s
             out_nodes.append(ImageNode(
                 rgba=cropped,
                 matrix=(inv_s, 0.0, 0.0, inv_s, ix, iy),
-                bbox=(ix, iy, ix + iw_svg, iy + ih_svg),
+                bbox=(ix, iy, ix + (tx1 - tx0) * inv_s, iy + (ty1 - ty0) * inv_s),
             ))
-            self.stats["composited_blends"] += 1
             return
 
         # --- CASE 2: Normal Blend Mode (with optional group opacity ca < 1 or SMask) ---
-        smask_id = self._build_svg_smask(st.smask, st.ctm) if (emit_svg and st.smask is not None) else None
+        smask_id = self._build_svg_smask(st.smask) if (emit_svg and st.smask is not None) else None
         sub_nodes = []
 
-        if cairo_ctx is not None and (ca < 0.999 or st.smask is not None):
-            saved_surface, saved_ctx = self.surface, self.ctx
-            grp_surf = cairo.ImageSurface(cairo.FORMAT_ARGB32, self.px_w, self.px_h)
-            grp_ctx = cairo.Context(grp_surf)
-            grp_ctx.scale(self.scale, self.scale)
-            self._apply_clips_to_cairo(grp_ctx, st.clips)
+        if cairo_ctx is not None and (ca < 0.999 or st.smask is not None or bm != "Normal"):
+            # Allocate a tight bounding-box group surface instead of full canvas!
+            gx0, gy0, gx1, gy1 = self._form_pixel_crop(form_stm, form_ctm, st.clips)
+            gw, gh = gx1 - gx0, gy1 - gy0
+            if gw > 0 and gh > 0:
+                saved_surf, saved_ctx, saved_ox, saved_oy = self.surface, self.ctx, self.surf_ox, self.surf_oy
+                grp_surf = cairo.ImageSurface(cairo.FORMAT_ARGB32, gw, gh)
+                grp_ctx = cairo.Context(grp_surf)
+                grp_ctx.translate(-gx0, -gy0)
+                grp_ctx.scale(self.scale, self.scale)
+                self._apply_clips_to_cairo(grp_ctx, st.clips)
 
-            self.surface, self.ctx = grp_surf, grp_ctx
-            self._exec_stream(form_raw, form_res, GState(ctm=form_ctm), sub_nodes, cairo_ctx=grp_ctx, emit_svg=emit_svg, analytic_mode=analytic_mode)
-            self.surface, self.ctx = saved_surface, saved_ctx
+                self.surface, self.ctx, self.surf_ox, self.surf_oy = grp_surf, grp_ctx, gx0, gy0
+                self._exec_ops(form_ops, form_res, GState(ctm=form_ctm), sub_nodes, cairo_ctx=grp_ctx, emit_svg=emit_svg, analytic_mode=analytic_mode)
+                self.surface, self.ctx, self.surf_ox, self.surf_oy = saved_surf, saved_ctx, saved_ox, saved_oy
 
-            cairo_ctx.save()
-            cairo_ctx.identity_matrix()
-            cairo_ctx.set_operator(CAIRO_BLEND_MODES.get(bm, cairo.OPERATOR_OVER))
-            cairo_ctx.set_source_surface(grp_surf, 0, 0)
-            if st.smask is not None:
-                mask_surf = self._render_cairo_smask(st.smask)
-                if mask_surf is not None: cairo_ctx.mask_surface(mask_surf, 0, 0)
-                else: cairo_ctx.paint_with_alpha(ca)
-            elif ca < 0.999:
-                cairo_ctx.paint_with_alpha(ca)
-            else:
-                cairo_ctx.paint()
-            cairo_ctx.restore()
+                gx_rel = gx0 - saved_ox
+                gy_rel = gy0 - saved_oy
+                cairo_ctx.save()
+                cairo_ctx.identity_matrix()
+                cairo_ctx.rectangle(gx_rel, gy_rel, gw, gh)
+                cairo_ctx.clip()
+                cairo_ctx.set_operator(CAIRO_BLEND_MODES.get(bm, cairo.OPERATOR_OVER))
+                cairo_ctx.set_source_surface(grp_surf, gx_rel, gy_rel)
+                if st.smask is not None:
+                    smask_res = self._render_cairo_smask(st.smask)
+                    if smask_res is not None:
+                        mask_surf, mx0, my0 = smask_res
+                        cairo_ctx.mask_surface(mask_surf, mx0 - saved_ox, my0 - saved_oy)
+                    else:
+                        cairo_ctx.paint_with_alpha(ca)
+                elif ca < 0.999:
+                    cairo_ctx.paint_with_alpha(ca)
+                else:
+                    cairo_ctx.paint()
+                cairo_ctx.restore()
         else:
-            self._exec_stream(form_raw, form_res, GState(ctm=form_ctm, clips=list(st.clips)), sub_nodes, cairo_ctx=cairo_ctx, emit_svg=emit_svg, analytic_mode=analytic_mode)
+            self._exec_ops(
+                form_ops, form_res, GState(ctm=form_ctm, clips=list(st.clips)),
+                sub_nodes, cairo_ctx=cairo_ctx, emit_svg=emit_svg, analytic_mode=analytic_mode,
+            )
 
         if emit_svg and sub_nodes:
             if ca < 0.999 or smask_id is not None:
                 grp_bbox: Optional[Tuple[float, float, float, float]] = None
                 for ch in sub_nodes:
                     grp_bbox = bbox_union(grp_bbox, ch.bbox)
+                if smask_id is not None:
+                    mvis = self.masks[smask_id].visible_bbox
+                    if mvis is not None:
+                        grp_bbox = bbox_intersect(grp_bbox, mvis)
                 clip_mids, eff_bbox = self._clip_ids_and_bbox(grp_bbox, st.clips)
                 if eff_bbox is not None:
                     out_nodes.append(GroupNode(
                         children=sub_nodes, bbox=eff_bbox, opacity=ca,
-                        clips=clip_mids, smask_id=smask_id
+                        clips=clip_mids, smask_id=smask_id,
                     ))
             else:
                 out_nodes.extend(sub_nodes)
 
-    def _render_cairo_smask(self, smask_dict: Any) -> Optional[cairo.ImageSurface]:
+    def _render_cairo_smask(self, smask_dict: Any) -> Optional[Tuple[cairo.ImageSurface, int, int]]:
+        """Render a PDF SMask (/Luminosity or /Alpha, with /BC and /TR) tightly cropped to its BBox."""
         if not isinstance(smask_dict, dict):
             return None
         g_form = self.pdf.resolve(smask_dict.get("G"))
         if not isinstance(g_form, PDFStream):
             return None
         fmat_raw = self.pdf.resolve(g_form.dict.get("Matrix"))
-        fmat = tuple(float(self.pdf.resolve(v)) for v in fmat_raw) if isinstance(fmat_raw, list) and len(fmat_raw) == 6 else (1, 0, 0, 1, 0, 0)
-        root_ctm = (1.0, 0.0, 0.0, -1.0, -self.x0, self.y1)
-        form_ctm = mat_mul(root_ctm, fmat)
-        res = self.pdf.resolve(g_form.dict.get("Resources", {})) or {}
+        fmat = (
+            tuple(float(self.pdf.resolve(v)) for v in fmat_raw)
+            if isinstance(fmat_raw, list) and len(fmat_raw) == 6
+            else (1.0, 0.0, 0.0, 1.0, 0.0, 0.0)
+        )
+        form_ctm = mat_mul((1.0, 0.0, 0.0, -1.0, -self.x0, self.y1), fmat)
+        mx0, my0, mx1, my1 = self._form_pixel_crop(g_form, form_ctm, [])
+        mw, mh = mx1 - mx0, my1 - my0
+        if mw <= 0 or mh <= 0:
+            return None
 
-        surf = cairo.ImageSurface(cairo.FORMAT_ARGB32, self.px_w, self.px_h)
+        subtype, bc, is_invert, tr_obj = self._parse_smask_params(smask_dict)
+        res = self.pdf.resolve(g_form.dict.get("Resources", {})) or {}
+        surf = cairo.ImageSurface(cairo.FORMAT_ARGB32, mw, mh)
         ctx = cairo.Context(surf)
+        if subtype != "Alpha" and max(bc) > 1e-4:
+            ctx.set_source_rgba(bc[0], bc[1], bc[2], 1.0)
+            ctx.paint()
+        ctx.translate(-mx0, -my0)
         ctx.scale(self.scale, self.scale)
-        self._exec_stream(g_form.get_data(self.pdf), res, GState(ctm=form_ctm), [], cairo_ctx=ctx, emit_svg=False)
+
+        saved_surf, saved_ctx, saved_ox, saved_oy = self.surface, self.ctx, self.surf_ox, self.surf_oy
+        self.surface, self.ctx, self.surf_ox, self.surf_oy = surf, ctx, mx0, my0
+        self._exec_ops(g_form.get_ops(self.pdf), res, GState(ctm=form_ctm), [], cairo_ctx=ctx, emit_svg=False)
+        self.surface, self.ctx, self.surf_ox, self.surf_oy = saved_surf, saved_ctx, saved_ox, saved_oy
 
         rgba = cairo_surface_to_premul_rgba(surf)
-        lum = np.clip(0.2126 * rgba[:, :, 0] + 0.7152 * rgba[:, :, 1] + 0.0722 * rgba[:, :, 2], 0.0, 1.0)
-        alpha_u8 = np.clip(np.round(lum * 255.0), 0, 255).astype(np.uint8)
-        bgra = np.zeros((self.px_h, self.px_w, 4), dtype=np.uint8)
-        bgra[:, :, 3] = alpha_u8
+        if subtype == "Alpha":
+            val = np.clip(rgba[:, :, 3], 0.0, 1.0)
+        else:
+            val = np.clip(0.2126 * rgba[:, :, 0] + 0.7152 * rgba[:, :, 1] + 0.0722 * rgba[:, :, 2], 0.0, 1.0)
+        if is_invert:
+            val = 1.0 - val
+        elif tr_obj is not None and not isinstance(tr_obj, PDFStream):
+            lut = np.array([eval_pdf_function(self.pdf, tr_obj, i / 255.0)[0] for i in range(256)], dtype=np.float32)
+            idx_u8 = np.clip(np.round(val * 255.0), 0, 255).astype(np.uint8)
+            val = np.clip(lut[idx_u8], 0.0, 1.0)
+
+        bgra = np.zeros((mh, mw, 4), dtype=np.uint8)
+        bgra[:, :, 3] = np.clip(np.round(val * 255.0), 0, 255).astype(np.uint8)
         buf = bytearray(np.ascontiguousarray(bgra).tobytes())
-        return cairo.ImageSurface.create_for_data(buf, cairo.FORMAT_ARGB32, self.px_w, self.px_h, self.px_w * 4)
+        return (cairo.ImageSurface.create_for_data(buf, cairo.FORMAT_ARGB32, mw, mh, mw * 4), mx0, my0)
 
     # --- Paint Text ---
 
@@ -2609,7 +2950,7 @@ class AIToQtSVGConverter:
         args: List[Any],
         tm: Tuple[float, ...],
         st: GState,
-        resources: Dict[str, Any],
+        res_fn: Any,
         out_nodes: List[Any],
         cairo_ctx: Optional[cairo.Context],
         emit_svg: bool,
@@ -2626,12 +2967,12 @@ class AIToQtSVGConverter:
         font_style = "normal"
         first_char = 0
         widths: Optional[List[float]] = None
-        font_cat = self.pdf.resolve(resources.get("Font"))
-        if isinstance(font_cat, dict) and st.font_name:
-            fdict = self.pdf.resolve(font_cat.get(st.font_name))
+        if isinstance(res_fn, dict) and st.font_name:
+            fdict = self.pdf.resolve(res_fn.get(st.font_name))
             if isinstance(fdict, dict):
                 bf = str(self.pdf.resolve(fdict.get("BaseFont", "")))
-                if "+" in bf: bf = bf.split("+", 1)[1]
+                if "+" in bf:
+                    bf = bf.split("+", 1)[1]
                 low = bf.lower()
                 if "bold" in low: font_weight = "bold"
                 if "italic" in low or "oblique" in low: font_style = "italic"
@@ -2645,21 +2986,21 @@ class AIToQtSVGConverter:
         glyphs_local: List[Tuple[str, float]] = []
         cursor_x = 0.0
         hz = st.horiz_scale / 100.0
+        inv_fs = 1.0 / max(st.font_size, 1e-6)
         for it in items:
             if isinstance(it, (int, float)):
-                cursor_x -= (float(it) / 1000.0) * hz
+                cursor_x -= (float(it) * 0.001) * hz
             elif isinstance(it, bytes):
                 for b in it:
                     ch = bytes([b]).decode("cp1252", errors="replace")
                     glyphs_local.append((ch, cursor_x))
-                    adv = (widths[b - first_char] / 1000.0) if (widths is not None and first_char <= b < first_char + len(widths)) else 0.5
-                    cursor_x += (adv + st.char_space / max(st.font_size, 1e-6)) * hz
+                    adv = (widths[b - first_char] * 0.001) if (widths is not None and first_char <= b < first_char + len(widths)) else 0.5
+                    cursor_x += (adv + st.char_space * inv_fs) * hz
                     if b == 32:
-                        cursor_x += (st.word_space / max(st.font_size, 1e-6)) * hz
+                        cursor_x += (st.word_space * inv_fs) * hz
 
-        m_full = mat_mul(st.ctm, tm)
         fs = st.font_size
-        m_text = mat_mul(m_full, (fs, 0.0, 0.0, -fs, 0.0, 0.0))
+        m_text = mat_mul(mat_mul(st.ctm, tm), (fs, 0.0, 0.0, -fs, 0.0, 0.0))
         sx = math.hypot(m_text[0], m_text[1])
         sy = math.hypot(m_text[2], m_text[3])
         eff_size = sy if sy > 0 else fs
@@ -2685,7 +3026,6 @@ class AIToQtSVGConverter:
                 and abs(sx - sy) < 1e-2 and m_text[0] > 0 and m_text[3] > 0
             )
             svg_glyphs = [(ch, *mat_apply(m_text, gx, 0.0)) for ch, gx in glyphs_local] if (is_simple and widths is not None) else []
-            # Conservative text bounding box in SVG coordinates
             p0 = mat_apply(m_text, 0.0, -1.0)
             p1 = mat_apply(m_text, max(cursor_x, 0.5), 0.3)
             raw_bbox = (min(p0[0], p1[0]), min(p0[1], p1[1]), max(p0[0], p1[0]), max(p0[1], p1[1]))
@@ -2703,7 +3043,6 @@ class AIToQtSVGConverter:
                     fill=rgb_to_hex(*st.fill_rgb), fill_opacity=st.fill_alpha,
                     bbox=eff_bbox, clips=clip_mids,
                 ))
-                self.stats["texts"] += 1
 
         return mat_mul(tm, (1.0, 0.0, 0.0, 1.0, cursor_x * fs, 0.0))
 
@@ -2712,38 +3051,35 @@ class AIToQtSVGConverter:
 # .icontheme Parser & Parallel Sheet Slicer / Symlinker
 # ---------------------------------------------------------------------------
 
-@dataclass
+@dataclass(slots=True)
 class IconSourceSpec:
     size: int
     sizedir: str
     ai_path: Path
 
 
-@dataclass
+@dataclass(slots=True)
 class IconAliasSpec:
     name: str
     target: str
-    typedir: str  # effective typedir (defaults to theme.typedir)
+    typedir: str
 
 
-@dataclass
+@dataclass(slots=True)
 class IconThemeSpec:
-    theme_name: str
     typedir: str
     sources: List[IconSourceSpec]
-    layout: List[List[Optional[str]]]  # rows of icon names (None = empty cell)
+    layout: List[List[Optional[str]]]
     aliases: List[IconAliasSpec]
 
 
 def parse_icontheme(icontheme_path: Path, image_dir: Path) -> IconThemeSpec:
-    tree = ET.parse(icontheme_path)
-    root = tree.getroot()
+    root = ET.parse(icontheme_path).getroot()
     if root.tag != "theme":
         raise ValueError(f"Expected <theme> root in {icontheme_path}, got <{root.tag}>")
 
-    theme_name = root.get("name", "Theme")
     theme_typedir = root.get("typedir", "apps")
-    stem = icontheme_path.stem  # e.g. "icons-apps"
+    stem = icontheme_path.stem
 
     sources: List[IconSourceSpec] = []
     for src_el in root.findall("source"):
@@ -2751,51 +3087,42 @@ def parse_icontheme(icontheme_path: Path, image_dir: Path) -> IconThemeSpec:
         sizedir = src_el.get("sizedir") or f"{size}x{size}"
         ai_path: Optional[Path] = None
 
-        # Check explicit <image file="..."/> children (ignore attachpoints / embeddedrect)
         for img_el in src_el.findall("image"):
             if img_el.get("use"):
                 continue
             fname = img_el.get("file", "")
             if fname:
-                cand = image_dir / Path(fname).with_suffix(".ai").name
-                if cand.is_file():
-                    ai_path = cand
-                    break
-                cand2 = image_dir / fname
-                if cand2.is_file():
-                    ai_path = cand2
+                for cand in (image_dir / Path(fname).with_suffix(".ai").name, image_dir / fname):
+                    if cand.is_file():
+                        ai_path = cand
+                        break
+                if ai_path is not None:
                     break
 
-        if ai_path is None:
-            ai_path = image_dir / f"{stem}-{size}.ai"
+        sources.append(IconSourceSpec(size=size, sizedir=sizedir, ai_path=ai_path or (image_dir / f"{stem}-{size}.ai")))
 
-        sources.append(IconSourceSpec(size=size, sizedir=sizedir, ai_path=ai_path))
-
-    layout: List[List[Optional[str]]] = []
-    layout_el = root.find("layout")
-    if layout_el is not None:
-        for row_el in layout_el.findall("row"):
-            row: List[Optional[str]] = []
-            for icon_el in row_el.findall("icon"):
-                nm = (icon_el.get("name") or "").strip()
-                row.append(nm if nm else None)
-            layout.append(row)
+    layout: List[List[Optional[str]]] = [
+        [(ic.get("name") or "").strip() or None for ic in row_el.findall("icon")]
+        for row_el in root.findall("./layout/row")
+    ]
 
     aliases: List[IconAliasSpec] = []
     for al_el in root.findall("alias"):
         name = (al_el.get("name") or "").strip()
         target = (al_el.get("target") or "").strip()
-        atypedir = (al_el.get("typedir") or theme_typedir).strip()
         if name and target:
-            aliases.append(IconAliasSpec(name=name, target=target, typedir=atypedir))
+            aliases.append(IconAliasSpec(name=name, target=target, typedir=(al_el.get("typedir") or theme_typedir).strip()))
 
-    return IconThemeSpec(
-        theme_name=theme_name,
-        typedir=theme_typedir,
-        sources=sources,
-        layout=layout,
-        aliases=aliases,
-    )
+    return IconThemeSpec(typedir=theme_typedir, sources=sources, layout=layout, aliases=aliases)
+
+
+def _load_allowed_dirs(output_dir: Path) -> Optional[Set[str]]:
+    """If output_dir/index.theme exists, return the set of Directories declared in it."""
+    idx = output_dir / "index.theme"
+    if not idx.is_file():
+        return None
+    m = re.search(r"^Directories=(.+)$", idx.read_text(encoding="utf-8", errors="replace"), re.M)
+    return {d.strip() for d in m.group(1).split(",") if d.strip()} if m else None
 
 
 def _process_one_source_sheet(
@@ -2806,44 +3133,40 @@ def _process_one_source_sheet(
     output_dir: Path,
     blend_scale: float,
     io_threads: int,
+    allowed_dirs: Optional[Set[str]] = None,
 ) -> Dict[str, Any]:
-    """Worker function (runs in its own process) that converts ONE .ai sheet,
-    slices every icon in <layout> into output_dir/<sizedir>/<typedir>/<name>.svg
-    using multithreading, and creates all <alias> symlinks."""
+    """Convert one .ai sheet, slice every icon cell in parallel using spatial
+    grid bucketing, and create all matching <alias> symlinks."""
     t0 = time.perf_counter()
     if not src.ai_path.is_file():
-        return {
-            "sizedir": src.sizedir,
-            "size": src.size,
-            "skipped": True,
-            "reason": f"missing {src.ai_path}",
-        }
+        return {"sizedir": src.sizedir, "size": src.size, "skipped": True, "reason": f"missing {src.ai_path}"}
 
     pdf = PDFDocument(src.ai_path)
     conv = AIToQtSVGConverter(pdf, page_index=0, blend_scale=blend_scale)
     scene = conv.build_scene()
+    sz = float(src.size)
+    grid = scene.build_grid_index(sz)
 
     target_dir = output_dir / src.sizedir / theme_typedir
     target_dir.mkdir(parents=True, exist_ok=True)
 
-    # Collect (icon_name, crop_box) tasks
-    tasks: List[Tuple[str, Tuple[float, float, float, float]]] = []
-    sz = float(src.size)
+    tasks: List[Tuple[str, Tuple[float, float, float, float], List[Any]]] = []
     for r, row in enumerate(layout):
+        cy0 = r * sz
+        if cy0 >= conv.height:
+            break
+        cy1 = cy0 + sz
         for c, name in enumerate(row):
             if not name:
                 continue
-            cx0, cy0 = c * sz, r * sz
-            cx1, cy1 = cx0 + sz, cy0 + sz
-            if cx0 < conv.width and cy0 < conv.height:
-                tasks.append((name, (cx0, cy0, cx1, cy1)))
+            cx0 = c * sz
+            if cx0 < conv.width:
+                tasks.append((name, (cx0, cy0, cx0 + sz, cy1), grid.get((r, c), [])))
 
-    def write_icon(item: Tuple[str, Tuple[float, float, float, float]]) -> Tuple[str, int]:
-        name, crop_box = item
-        svg_text = scene.render_svg(crop=crop_box)
-        out_file = target_dir / f"{name}.svg"
-        data = svg_text.encode("utf-8")
-        out_file.write_bytes(data)
+    def write_icon(item: Tuple[str, Tuple[float, float, float, float], List[Any]]) -> Tuple[str, int]:
+        name, crop_box, candidates = item
+        data = scene.render_svg(crop=crop_box, candidate_nodes=candidates).encode("utf-8")
+        (target_dir / f"{name}.svg").write_bytes(data)
         return (name, len(data))
 
     written: Dict[str, int] = {}
@@ -2856,11 +3179,14 @@ def _process_one_source_sheet(
             name, nbytes = write_icon(item)
             written[name] = nbytes
 
-    # Create symlinks for all <alias> entries whose target was written
+    # Prepare & create alias symlinks
     link_tasks: List[Tuple[Path, str]] = []
     seen_links: Set[Tuple[str, str]] = set()
+    created_dirs: Set[Path] = {target_dir}
     for al in aliases:
         if al.target not in written:
+            continue
+        if allowed_dirs is not None and f"{src.sizedir}/{al.typedir}" not in allowed_dirs:
             continue
         link_key = (al.typedir, al.name)
         if link_key in seen_links:
@@ -2868,10 +3194,11 @@ def _process_one_source_sheet(
         seen_links.add(link_key)
 
         alias_dir = output_dir / src.sizedir / al.typedir
-        alias_dir.mkdir(parents=True, exist_ok=True)
-        link_path = alias_dir / f"{al.name}.svg"
+        if alias_dir not in created_dirs:
+            alias_dir.mkdir(parents=True, exist_ok=True)
+            created_dirs.add(alias_dir)
         rel_target = f"{al.target}.svg" if al.typedir == theme_typedir else f"../{theme_typedir}/{al.target}.svg"
-        link_tasks.append((link_path, rel_target))
+        link_tasks.append((alias_dir / f"{al.name}.svg", rel_target))
 
     def create_symlink(item: Tuple[Path, str]) -> None:
         link_path, rel_target = item
@@ -2885,20 +3212,15 @@ def _process_one_source_sheet(
     else:
         for item in link_tasks:
             create_symlink(item)
-    symlinks_created = len(link_tasks)
 
-    max_name, max_bytes = max(written.items(), key=lambda kv: kv[1]) if written else ("", 0)
-    total_bytes = sum(written.values())
     return {
         "sizedir": src.sizedir,
         "size": src.size,
         "ai_file": src.ai_path.name,
         "skipped": False,
         "icons": len(written),
-        "symlinks": symlinks_created,
-        "total_kb": total_bytes / 1024.0,
-        "max_icon": max_name,
-        "max_kb": max_bytes / 1024.0,
+        "symlinks": len(link_tasks),
+        "total_kb": sum(written.values()) / 1024.0,
         "elapsed": time.perf_counter() - t0,
     }
 
@@ -2917,18 +3239,19 @@ def convert_icontheme(
     out_dir.mkdir(parents=True, exist_ok=True)
 
     spec = parse_icontheme(it_path, img_dir)
+    allowed_dirs = _load_allowed_dirs(out_dir)
     cpu_cnt = os.cpu_count() or 4
     n_procs = min(len(spec.sources), max(1, workers if workers is not None else cpu_cnt)) if spec.sources else 1
-    # Multithreading is enabled by default for slicing, PNG encoding, SVG writing, and symlinking
     io_threads = max(1, threads) if threads is not None else max(4, (cpu_cnt + max(1, n_procs) - 1) // max(1, n_procs))
 
     results: List[Dict[str, Any]] = []
     if n_procs > 1:
-        with ProcessPoolExecutor(max_workers=n_procs) as pool:
+        mp_ctx = multiprocessing.get_context("fork") if "fork" in multiprocessing.get_all_start_methods() else None
+        with ProcessPoolExecutor(max_workers=n_procs, mp_context=mp_ctx) as pool:
             futs = [
                 pool.submit(
                     _process_one_source_sheet,
-                    src, spec.typedir, spec.layout, spec.aliases, out_dir, blend_scale, io_threads,
+                    src, spec.typedir, spec.layout, spec.aliases, out_dir, blend_scale, io_threads, allowed_dirs,
                 )
                 for src in spec.sources
             ]
@@ -2938,7 +3261,7 @@ def convert_icontheme(
         for src in spec.sources:
             results.append(
                 _process_one_source_sheet(
-                    src, spec.typedir, spec.layout, spec.aliases, out_dir, blend_scale, io_threads
+                    src, spec.typedir, spec.layout, spec.aliases, out_dir, blend_scale, io_threads, allowed_dirs
                 )
             )
 

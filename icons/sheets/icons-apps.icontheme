@@ -234,7 +234,6 @@
 		<alias name="transmission" target="icon-update"/>
 		<alias name="transmission-qt" target="icon-update"/>
 		<alias name="transmission-gtk" target="icon-update"/>
-		<alias name="cloud-download" typedir="actions" target="icon-update"/>
 
 	<alias name="user_auth" target="icon-security-global"/>
 		<alias name="network-vpn" target="icon-security-global"/>
@@ -915,6 +914,8 @@
 		<alias name="atril" target="icon-document-viewer"/>
 		<alias name="xreader" target="icon-document-viewer"/>
 		<alias name="qpdfview" target="icon-document-viewer"/>
+		<alias name="document-preview" typedir="actions" target="icon-document-viewer"/>
+		<alias name="preview" typedir="actions" target="icon-document-viewer"/>
 
 	<alias name="gwenview" target="icon-image-viewer"/>
 		<alias name="org.kde.gwenview" target="icon-image-viewer"/>
@@ -923,6 +924,8 @@
 		<alias name="org.gnome.eog" target="icon-image-viewer"/>
 		<alias name="org.gnome.eog.Devel" target="icon-image-viewer"/>
 		<alias name="org.xfce.ristretto" target="icon-image-viewer"/>
+		<alias name="fileview-preview" typedir="actions" target="icon-image-viewer"/>
+		<alias name="view-preview" typedir="actions" target="icon-image-viewer"/>
 
 	<alias name="wayland" target="icon-wayland"/>
 		<alias name="org.kde.xwaylandvideobridge" target="icon-wayland"/>
