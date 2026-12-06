@@ -608,42 +608,6 @@ BluecurveStyle::generatedIconPixmap(QIcon::Mode iconMode, const QPixmap &pixmap,
 }
 
 void
-BluecurveStyle::drawTextRect(QPainter *p, const QStyleOption *opt,
-							 const QBrush *fill) const
-{
-	p->save();
-	const QRect r = scalePainter(p, opt->rect);	
-	QRect br = r;
-
-	const BluecurveColorData *cdata = lookupData(opt->palette);
-
-	// Outline
-	p->setPen(cdata->btnShades[5]);
-	p->drawRect(r.adjusted(0,0,-1,-1));
-
-	// button bevel
-	p->setPen(opt->palette.light().color());
-	p->drawLine(r.x() + r.width() - 2, r.y() + 2,
-				r.x() + r.width() - 2, r.y() + r.height() - 3); // right
-	p->drawLine(r.x() + 2, r.y() + r.height() - 2,
-				r.x() + r.width() - 2, r.y() + r.height() - 2); // bottom
-
-	p->setPen(cdata->btnShades[1]);
-	p->drawLine(r.x() + 1, r.y() + 2,
-				r.x() + 1, r.y() + r.height() - 2); // left
-	p->drawLine(r.x() + 1, r.y() + 1,
-				r.x() + r.width() - 2, r.y() + 1); // top
-
-	br.adjust(2, 2, -2, -2);
-
-	// fill
-	if (fill)
-		p->fillRect(br, *fill);
-	
-	p->restore();
-}
-
-void
 BluecurveStyle::drawLightBevel(QPainter *p, const QStyleOption *opt,
 							   const QBrush *fill, bool btnPal, bool dark) const
 {
@@ -1150,12 +1114,36 @@ BluecurveStyle::drawPrimitive(PrimitiveElement pe, const QStyleOption *opt,
 	// PANELS
 	// -------------------------------------------------------------------
 	case PE_PanelLineEdit: {
-		if (const QStyleOptionFrame *lineedit = qstyleoption_cast<const QStyleOptionFrame *>(opt)) {
-			// Only draw the outline if the line width > 0.
-			if (lineedit->lineWidth > 0)
-				drawTextRect(p, opt, &opt->palette.base());
-			else
-				p->fillRect(opt->rect, opt->palette.base());
+		const QStyleOptionFrame *lineedit = qstyleoption_cast<const QStyleOptionFrame *>(opt);
+		if (!lineedit)
+			break;
+
+		// background
+		p->fillRect(opt->rect, opt->palette.base());
+
+		// line edit bevel
+		if (lineedit->lineWidth > 0){
+			p->save();
+			const QRect r = scalePainter(p, opt->rect);	
+
+			// Outline
+			p->setPen(cdata->btnShades[5]);
+			p->drawRect(r.adjusted(0,0,-1,-1));
+
+			// button bevel
+			p->setPen(opt->palette.light().color());
+			p->drawLine(r.x() + r.width() - 2, r.y() + 2,
+						r.x() + r.width() - 2, r.y() + r.height() - 3); // right
+			p->drawLine(r.x() + 2, r.y() + r.height() - 2,
+						r.x() + r.width() - 2, r.y() + r.height() - 2); // bottom
+
+			p->setPen(cdata->btnShades[1]);
+			p->drawLine(r.x() + 1, r.y() + 2,
+						r.x() + 1, r.y() + r.height() - 2); // left
+			p->drawLine(r.x() + 1, r.y() + 1,
+						r.x() + r.width() - 2, r.y() + 1); // top
+	
+			p->restore();
 		}
 		break;
 	}
@@ -1569,6 +1557,7 @@ BluecurveStyle::drawControl(ControlElement control, const QStyleOption *opt,
 			if (!proxy()->styleHint(SH_UnderlineShortcut, opt, widget))
 				alignment |= Qt::TextHideMnemonic;
 			p->setFont(toolbutton->font);
+			rect.translate(shiftX, shiftY);
 			proxy()->drawItemText(p, rect, alignment, toolbutton->palette,
 								  opt->state & State_Enabled, toolbutton->text,
 								  QPalette::ButtonText);
@@ -2482,7 +2471,7 @@ BluecurveStyle::drawComplexControl(ComplexControl control, const QStyleOptionCom
 			QStyleOptionFrame lineedit;
 			lineedit.QStyleOption::operator=(*spinbox);
 			lineedit.rect = proxy()->subControlRect(CC_SpinBox, spinbox, SC_SpinBoxFrame, widget);
-			lineedit.lineWidth = proxy()->pixelMetric(PM_DefaultFrameWidth, spinbox, widget);
+			lineedit.lineWidth = spinbox->frame ? proxy()->pixelMetric(PM_DefaultFrameWidth, spinbox, widget) : 0;
 			proxy()->drawPrimitive(PE_PanelLineEdit, &lineedit, p, widget);
 		}
 
@@ -2568,13 +2557,8 @@ BluecurveStyle::drawComplexControl(ComplexControl control, const QStyleOptionCom
 		if (slider->subControls & SC_SliderHandle) {
 			p->save();
 			const QRect handle = scalePainter(p, proxy()->subControlRect(CC_Slider, slider, SC_SliderHandle, widget));
-			bool hovered = false;
-			if ((slider->state & State_MouseOver) && (slider->state & State_Enabled)) {
-				QPoint mousePos = widget ? widget->mapFromGlobal(QCursor::pos()) : QPoint();
-				SubControl sc = QCommonStyle::hitTestComplexControl(CC_Slider, slider, mousePos, widget);
-				if (sc == SC_SliderHandle)
-					hovered = true;
-			}
+			const bool enabled = slider->state & State_Enabled;
+			const bool hovered = enabled && (slider->activeSubControls & SC_SliderHandle);
 
 			// Background area (draw it underneath the white bevel border to ensure no gaps appear in QtQuick
 			p->fillRect(handle.adjusted(1,1,-1,-1),
@@ -2617,8 +2601,8 @@ BluecurveStyle::drawComplexControl(ComplexControl control, const QStyleOptionCom
 
 			// Stipple
 			if (slider->orientation == Qt::Horizontal) {
-				int x1 = handle.x() + handle.width() / 2 - 5;
-				int y1 = handle.y() + (handle.height() - 7) / 2;
+				const int x1 = handle.x() + handle.width() / 2 - 5;
+				const int y1 = handle.y() + (handle.height() - 7) / 2;
 
 				p->setPen(cdata->btnShades[5]);
 				p->drawLine(x1 + 0, y1 + 4,
@@ -2636,8 +2620,8 @@ BluecurveStyle::drawComplexControl(ComplexControl control, const QStyleOptionCom
 				p->drawLine(x1 + 8, y1 + 5,
 							x1 + 10, y1 + 3);
 			} else {
-				int x1 = handle.x() + (handle.width() - 7) / 2;
-				int y1 = handle.y() + handle.height() / 2 - 5;
+				const int x1 = handle.x() + (handle.width() - 7) / 2;
+				const int y1 = handle.y() + handle.height() / 2 - 5;
 
 				p->setPen(cdata->btnShades[5]);
 				p->drawLine(x1 + 4, y1 + 0,
@@ -2688,10 +2672,19 @@ BluecurveStyle::drawComplexControl(ComplexControl control, const QStyleOptionCom
 		// on GTK+2.0.
 
 		const int fw = proxy()->pixelMetric(PM_DefaultFrameWidth, opt, widget);
+		const bool enabled = (toolbutton->state & State_Enabled);
+		const bool hasMenuButton = (toolbutton->subControls & SC_ToolButtonMenu);
 
-		// Check which widget is being hovered by the mouse (if any)
-		QPoint mousePos = widget ? widget->mapFromGlobal(QCursor::pos()) : QPoint();
-		SubControl hoveredControl = QCommonStyle::hitTestComplexControl(CC_ToolButton, toolbutton, mousePos, widget);
+		// Check which widget is being hovered by the mouse (if any). We must use
+		// hittestcomplexcontrol here, as Qt does not set the active control state upon
+		// hovering for toolbuttons (unlike e.g. spin buttons)
+		SubControls hoveredControls = SC_None;
+		if (enabled && (toolbutton->state & State_MouseOver)) {
+			hoveredControls = (widget && hasMenuButton)
+				? SubControls(proxy()->hitTestComplexControl(CC_ToolButton, toolbutton, widget->mapFromGlobal(QCursor::pos()), widget))
+				: toolbutton->subControls;
+		}
+
 
 		// Main toolbutton
 		if (toolbutton->subControls & SC_ToolButton) {
@@ -2700,11 +2693,11 @@ BluecurveStyle::drawComplexControl(ComplexControl control, const QStyleOptionCom
 			button.rect = proxy()->subControlRect(CC_ToolButton, toolbutton, SC_ToolButton, widget);
 
 			// Set state flags
-			if (!(toolbutton->activeSubControls == SC_ToolButton) && (toolbutton->subControls & SC_ToolButtonMenu))
-				button.state &= ~(State_Sunken | State_On);
-			if (!((toolbutton->state & State_Enabled) && (hoveredControl == SC_ToolButton)))
+			if (hasMenuButton && !(toolbutton->activeSubControls & SC_ToolButton))
+				button.state &= ~State_Sunken;
+			if (!enabled || !(hoveredControls & SC_ToolButton))
 				button.state &= ~State_MouseOver;
-			if (button.state & State_AutoRaise && (!(button.state & State_MouseOver) || !(button.state & State_Enabled)))
+			if ((button.state & State_AutoRaise) && (!(button.state & State_MouseOver) || !enabled))
 				button.state &= ~State_Raised;
 
 			// Draw the button
@@ -2719,7 +2712,7 @@ BluecurveStyle::drawComplexControl(ComplexControl control, const QStyleOptionCom
 
 			// If there is no menu button, but a submenu is present, we draw an indicator arrow
 			// directly on the main tool button
-			if (toolbutton->features & QStyleOptionToolButton::HasMenu && !(toolbutton->subControls & SC_ToolButtonMenu)) {
+			if (toolbutton->features & QStyleOptionToolButton::HasMenu && !hasMenuButton) {
 				int mbi = proxy()->pixelMetric(PM_MenuButtonIndicator, toolbutton, widget) - 5;
 				QStyleOption arrow = button;
 				arrow.rect = QRect(button.rect.right() + 1 - fw - mbi, button.rect.bottom() + 1 - fw - mbi, mbi, mbi);
@@ -2729,21 +2722,23 @@ BluecurveStyle::drawComplexControl(ComplexControl control, const QStyleOptionCom
 		}
 
 		// Menu button
-		if (toolbutton->subControls & SC_ToolButtonMenu) {
+		if (hasMenuButton) {
 		    QStyleOptionButton button;
 			button.QStyleOption::operator=(*toolbutton);
 			button.rect = proxy()->subControlRect(CC_ToolButton, toolbutton, SC_ToolButtonMenu, widget);
 
 			// Set state flags
-		    if (!(toolbutton->activeSubControls == SC_ToolButtonMenu) && (toolbutton->subControls & SC_ToolButton))
-				button.state &= ~(State_Sunken | State_On);
-			if (!((toolbutton->state & State_Enabled) && (hoveredControl == SC_ToolButtonMenu)))
+			button.state &= ~State_On; // The menu button should never be checked
+			if ((toolbutton->subControls & SC_ToolButton) && !(toolbutton->activeSubControls & SC_ToolButtonMenu))
+				button.state &= ~State_Sunken;
+			if (!enabled || !(hoveredControls & SC_ToolButtonMenu))
 				button.state &= ~State_MouseOver;
-			if (button.state & State_AutoRaise && (!(button.state & State_MouseOver) || !(button.state & State_Enabled)))
+			if ((button.state & State_AutoRaise) && (!(button.state & State_MouseOver) || !enabled))
 				button.state &= ~State_Raised;
 
+
 			// Draw the button
-			if (button.state & (State_Sunken | State_On | State_Raised))
+			if (button.state & (State_Sunken | State_Raised))
 				proxy()->drawPrimitive(PE_IndicatorButtonDropDown, &button, p, widget);
 
 			// Draw the indicator arrow
@@ -2777,14 +2772,19 @@ BluecurveStyle::subControlRect(ComplexControl control, const QStyleOptionComplex
 			break;
 
 		ret = toolbutton->rect;
+		const bool hasMenuButton = toolbutton->features & QStyleOptionToolButton::MenuButtonPopup;
+		const int menuButtonWidth = qMin(MENU_BUTTON_WIDTH, ret.width());
+		
 		switch (sc) {
 		case SC_ToolButton:
-		    if (toolbutton->features & QStyleOptionToolButton::MenuButtonPopup)
-				ret.adjust(0, 0, - MENU_BUTTON_WIDTH, 0);
+		    if (hasMenuButton)
+				ret.adjust(0, 0, -menuButtonWidth, 0);
 			break;
 		case SC_ToolButtonMenu:
-		    if (toolbutton->features & QStyleOptionToolButton::MenuButtonPopup)
-				ret.adjust(ret.width() - MENU_BUTTON_WIDTH, 0, 0, 0);
+		    if (hasMenuButton)
+				ret.adjust(ret.width() - menuButtonWidth, 0, 0, 0);
+			else
+				return QRect();
 			break;
 		default:
 			break;
@@ -2959,8 +2959,8 @@ BluecurveStyle::subControlRect(ComplexControl control, const QStyleOptionComplex
 		bs.setWidth( bs.height() + 1);
 
 		// Button coordinates
-		int x = spinbox->rect.x() + spinbox->rect.width() - bs.width();
-		int y = spinbox->rect.y();
+		const int x = spinbox->rect.x() + spinbox->rect.width() - bs.width();
+		const int y = spinbox->rect.y();
 		
 		switch ( sc ) {
 		case SC_SpinBoxUp: {
@@ -2976,13 +2976,16 @@ BluecurveStyle::subControlRect(ComplexControl control, const QStyleOptionComplex
 			break;
 		}
 		case SC_SpinBoxEditField: {
+			const int fw = spinbox->frame ? proxy()->pixelMetric(PM_DefaultFrameWidth, spinbox, widget) : 0;
 			if (spinbox->buttonSymbols == QAbstractSpinBox::NoButtons)
-				ret = spinbox->rect;
+				ret = spinbox->rect.adjusted(fw, fw, -fw, -fw);
 			else
-				ret = spinbox->rect.adjusted(0, 0, -bs.width() + 1, 0);
+				ret = spinbox->rect.adjusted(fw, fw, -bs.width(), -fw);
 			break;
 		}
 		case SC_SpinBoxFrame: {
+			// We draw the frame around the entire spinbox, and have the
+			// buttons overlap the frame!
 			ret = spinbox->rect;
 			break;
 		}
