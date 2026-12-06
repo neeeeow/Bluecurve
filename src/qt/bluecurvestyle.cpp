@@ -27,14 +27,24 @@
 */  
 
 #include "bluecurvestyle.h"
+#include "bits.h"
 
 #include <QStyleOption>
 #include <QDialogButtonBox>
 
+// Sizes of check/radio buttons
 #define RADIO_SIZE 13
 #define CHECK_SIZE 13
 
+// Width of the menu button in toolbutton
 #define MENU_BUTTON_WIDTH 25
+
+// const used in gdk_pixbuf_saturate_and_pixelate
+#define DARK_FACTOR 0.7
+
+// GTK 2 focus padding consts (used by most widgets)
+#define FOCUS_LINE_WIDTH 1
+#define FOCUS_PADDING 1
 
 // GTK 2 menu consts
 #define MENU_XTHICKNESS 4
@@ -43,36 +53,55 @@
 #define MENU_ARROW_WIDTH 8
 #define MENU_ARROW_HEIGHT 9
 
-#define DARK_FACTOR 0.7
-#define DISABLED_ICON_SATURATION 0.8
-
 #define CLAMP(x, low, high)  (((x) > (high)) ? (high) : (((x) < (low)) ? (low) : (x)))
 #define CLAMP_UCHAR(v) ((unsigned char) (CLAMP (((int)v), (int)0, (int)255)))
 
-#include "bits.h"
-
-const qreal BluecurveStyle::shadeFactors[8] = {1.065, 0.963, 0.896, 0.85, 0.768, 0.665, 0.4, 0.205};
-
 static qreal
 getDpr(const QPainter *p)
-{		
+{
+	/* Returns the devicepixelratio of a given QPainter */
+	if (!p || !p->device())
+		return 1.0;
+
 #if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
-	return p->device() ? p->device()->devicePixelRatio() : 1.0;
+	return p->device()->devicePixelRatio();
 #else
-	return p->device() ? p->device()->devicePixelRatioF() : 1.0;
+	return p->device()->devicePixelRatioF();
 #endif
 }
 
-// Scales a QRect for drawing pixel-perfect lines on HiDPI displays
 static QRect
-getScaledRect(const QRect &rect, const qreal dpr)
+scalePainter(QPainter *p, const QRect &rect)
 {
-	return QRect(qRound(rect.x() * dpr), qRound(rect.y() * dpr), rect.width() * dpr, rect.height() * dpr);
+	/* Scales a given QPainter and QRect (over which the QPainter draws),
+	   returning the scaled QRect painting area */
+	const qreal dpr = getDpr(p);
+	if (qFuzzyCompare(dpr, qreal(1.0)))
+		return rect;
+
+	const QTransform dt = p->deviceTransform();
+	// if the device has rotate, shear, or projection transformations, then we don't do anything.
+	// of course, if it is an identity matrix we also skip, because then there's nothing to
+	// invert.
+	if (dt.type() > QTransform::TxScale || dt.isIdentity())
+		return rect;
+
+	// Invert the device transform
+	p->setWorldTransform(dt.inverted(), true);
+
+	// Scale the QRect
+	const QRectF mapped = dt.mapRect(QRectF(rect));
+	const int x1 = qRound(mapped.left());
+	const int y1 = qRound(mapped.top());
+	const int x2 = qRound(mapped.right());
+	const int y2 = qRound(mapped.bottom());
+	return QRect(x1, y1, x2 - x1, y2 - y1);
 }
 
 static QColor
 shade (const QColor &ca, const qreal k)
 {
+	/* GTK 2 shade function */
 #if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
 	float h, s, l;
 #else
@@ -203,13 +232,13 @@ composeImage (QImage &destImg, QImage &srcImg)
 	}
 }
 
+
 static QPixmap
 pixmap_saturate_and_pixelate(const QPixmap &src,
 							 qreal saturation,
 							 bool pixelate)
 {
-	/* Adapted from GDK source */
-	
+	/* Reimp of gdk_pixbuf_saturate_and_pixelate */
 	if (saturation == 1.0 && !pixelate)
 		return src;
 
@@ -221,8 +250,8 @@ pixmap_saturate_and_pixelate(const QPixmap &src,
 	src_img.convertTo(QImage::Format_ARGB32);
 	dest_img.convertTo(QImage::Format_ARGB32);
 
-	int width = src_img.width();
-	int height = src_img.height();
+	const int width = src_img.width();
+	const int height = src_img.height();
 	
 	for (int i = 0; i < height; i++) {
 		// best practice to cast to QRgb, per Qt documentation
@@ -233,7 +262,7 @@ pixmap_saturate_and_pixelate(const QPixmap &src,
 			QRgb src_pixel = src_line[j];
 			int dest_r, dest_g, dest_b, dest_a; // dest QRgb values
 			
-			int intensity = (int)(qRed(src_pixel) * 0.3 + qGreen(src_pixel) * 0.59 + qBlue(src_pixel) * 0.11);
+			const int intensity = (int)(qRed(src_pixel) * 0.3 + qGreen(src_pixel) * 0.59 + qBlue(src_pixel) * 0.11);
 			auto saturate = [saturation, intensity](int v) {
 				return (1.0 - saturation) * intensity + saturation * v;
 			};
@@ -253,11 +282,168 @@ pixmap_saturate_and_pixelate(const QPixmap &src,
 			}
 
 			dest_a = qAlpha(src_pixel);
-			dest_line[j] = qRgba(dest_r, dest_b, dest_g, dest_a);
+			dest_line[j] = qRgba(dest_r, dest_g, dest_b, dest_a);
 		}
 	}
 	
 	return QPixmap::fromImage(dest_img);
+}
+
+/* Arrow drawing logic taken from Bluecurve GTK+ 2.0 engine
+   Copyright: Garrett LeSage, Alexander Larsson */
+
+static void
+calculate_arrow_geometry(QStyle::PrimitiveElement pe,
+						 int &x,
+						 int &y,
+						 int &width,
+						 int &height)
+{
+	int w = width;
+	int h = height;
+
+	switch (pe) {
+    case QStyle::PE_IndicatorArrowUp:
+    case QStyle::PE_IndicatorArrowDown:
+		w += (w % 2) - 1;
+		h = (w / 2 + 1) + 1;
+
+		if (h > height)
+		{
+			h = height;
+			w = 2 * (h - 1) - 1;
+		}
+      
+		if (pe == QStyle::PE_IndicatorArrowDown)
+		{
+			if (height % 2 == 1 || h % 2 == 0)
+				height += 1;
+		}
+		else
+		{
+			if (height % 2 == 0 || h % 2 == 0)
+				height -= 1;
+		}
+		break;
+
+    case QStyle::PE_IndicatorArrowRight:
+    case QStyle::PE_IndicatorArrowLeft:
+		h += (h % 2) - 1;
+		w = (h / 2 + 1) + 1; 
+      
+		if (w > width)
+		{
+			w = width;
+			h = 2 * (w - 1) - 1;
+		}
+      
+		if (pe == QStyle::PE_IndicatorArrowRight)
+		{
+			if (width % 2 == 1 || w % 2 == 0)
+				width += 1;
+		}
+		else
+		{
+			if (width % 2 == 0 || w % 2 == 0)
+				width -= 1;
+		}
+		break;
+      
+    default:
+
+		break;
+    }
+
+	x += (width - w) / 2;
+	y += (height - h) / 2;
+	height = h;
+	width = w;
+}
+
+static void
+arrow_draw_hline(QPainter *p,
+				 int x1,
+				 int x2,
+				 int y,
+				 bool last)
+{
+	if (x2 - x1 < 7 && !last)
+		p->drawLine(x1, y, x2, y);
+	else if (last) {
+		if (x2 - x1 <= 7) {
+			p->drawPoint(x1+1, y);
+			p->drawPoint(x2-1, y);
+		}
+		else {
+			p->drawPoint(x1+2, y);
+			p->drawPoint(x2-2, y);
+		}
+    }
+	else {
+		p->drawLine(x1, y, x1+2, y);
+		p->drawLine(x2-2, y, x2, y);
+    }
+		
+}
+
+static void
+arrow_draw_vline(QPainter *p,
+				 int y1,
+				 int y2,
+				 int x,
+				 bool last)
+{
+	if (y2 - y1 < 7 && !last)
+		p->drawLine(x, y1, x, y2);
+	else if (last) {
+		p->drawPoint(x, y1+2);
+		p->drawPoint(x, y2-2);
+    }
+	else {
+		p->drawLine(x, y1, x, y1+2);
+		p->drawLine(x, y2-2, x, y2);
+    }
+}
+
+static void
+drawArrow(QPainter *p,
+		  QStyle::PrimitiveElement pe,
+		  int x,
+		  int y,
+		  int width,
+		  int height)
+{
+	int i, j;
+	
+	switch (pe) {
+	case QStyle::PE_IndicatorArrowDown: {
+		for (i = 0, j = -1; i < height; i++, j++)
+			arrow_draw_hline (p, x + j, x + width - j - 1, y + i, i == 0);
+		break;
+	}
+
+	case QStyle::PE_IndicatorArrowUp: {
+		for (i = height - 1, j = -1; i >= 0; i--, j++)
+			arrow_draw_hline (p, x + j, x + width - j - 1, y + i, i == height - 1);
+		break;
+	}
+
+	case QStyle::PE_IndicatorArrowLeft: {
+		for (i = width - 1, j = -1; i >= 0; i--, j++)
+			arrow_draw_vline (p, y + j, y + height - j - 1, x + i, i == width - 1);
+		break;
+	}
+
+	case QStyle::PE_IndicatorArrowRight: {
+		for (i = 0, j = -1; i < width; i++, j++)
+			arrow_draw_vline (p, y + j, y + height - j - 1,  x + i, i == 0);
+		break;
+	}
+			
+	default: {
+		break;
+	}
+	}
 }
 
 void
@@ -393,28 +579,45 @@ BluecurveStyle::lookupData (const QPalette &palette) const
 	
 }
 
+QPixmap
+BluecurveStyle::iconPixmap(const QIcon &icon, const QSize &size,
+						   QIcon::State state, const QStyleOption *opt,
+						   const QPainter *p, const QWidget *widget) const
+{	
+#if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
+	Q_UNUSED(widget);
+	QPixmap pm = icon.pixmap(size, getDpr(p), QIcon::Normal, state);
+#else
+	Q_UNUSED(p);
+	QPixmap pm = icon.pixmap(widget ? widget->window()->windowHandle() : nullptr,
+							 size, QIcon::Normal, state);
+#endif
+	
+	return proxy()->generatedIconPixmap((opt && !(opt->state & State_Enabled)) ? QIcon::Disabled : QIcon::Normal, pm, opt);
+}
+
+QPixmap
+BluecurveStyle::generatedIconPixmap(QIcon::Mode iconMode, const QPixmap &pixmap,
+									const QStyleOption *opt) const
+{
+	Q_UNUSED(opt);
+	if (iconMode == QIcon::Disabled)
+		return pixmap_saturate_and_pixelate(pixmap, 0.8, true);
+	else
+		return pixmap;
+}
+
 void
 BluecurveStyle::drawTextRect(QPainter *p, const QStyleOption *opt,
 							 const QBrush *fill) const
 {
 	p->save();
-	const qreal dpr = getDpr(p);
-	QRect r;
-	bool isScaled = false;
-	if (!qFuzzyCompare(dpr, qreal(1))) {
-		const qreal inverseScale = qreal(1) / dpr;
-		p->scale(inverseScale, inverseScale);
-		p->translate(0.5, 0.5);
-		isScaled = true;
-		r = getScaledRect(opt->rect, dpr);
-	} else {
-		r = opt->rect;
-	}
-	
+	const QRect r = scalePainter(p, opt->rect);	
 	QRect br = r;
 
 	const BluecurveColorData *cdata = lookupData(opt->palette);
 
+	// Outline
 	p->setPen(cdata->btnShades[5]);
 	p->drawRect(r.adjusted(0,0,-1,-1));
 
@@ -434,11 +637,9 @@ BluecurveStyle::drawTextRect(QPainter *p, const QStyleOption *opt,
 	br.adjust(2, 2, -2, -2);
 
 	// fill
-	if (fill) {
-		if (isScaled)
-			p->translate(-0.5, -0.5);
+	if (fill)
 		p->fillRect(br, *fill);
-	}
+	
 	p->restore();
 }
 
@@ -447,19 +648,8 @@ BluecurveStyle::drawLightBevel(QPainter *p, const QStyleOption *opt,
 							   const QBrush *fill, bool btnPal, bool dark) const
 {
 	// Set up QPainter and drawing rectangle for HiDPI scaling if necessary
-	const qreal dpr = getDpr(p);
-	QRect r;
-	bool isScaled = false;
 	p->save();
-	if (!qFuzzyCompare(dpr, qreal(1))) {
-		const qreal inverseScale = qreal(1) / dpr;
-		p->scale(inverseScale, inverseScale);
-		p->translate(0.5, 0.5);
-		isScaled = true;
-	    r = getScaledRect(opt->rect, dpr);
-	} else {
-		r = opt->rect;
-	}
+	const QRect r = scalePainter(p, opt->rect);
 
 	// Draw a sunken frame if the appropriate flags are set, otherwise draw
 	// a raised frame by default
@@ -476,7 +666,8 @@ BluecurveStyle::drawLightBevel(QPainter *p, const QStyleOption *opt,
     p->drawRect(r.adjusted(0, 0, -1, -1));
 
 	// Draw the bevel (NB: the white line always overlaps the grey)
-	int x1 = r.x()+1; int y1 = r.y()+1; int x2=r.x() + r.width() - 2; int y2=r.y() + r.height() - 2;
+	const int x1 = r.x()+1; const int y1 = r.y()+1;
+	const int x2 = r.x() + r.width() - 2; const int y2 = r.y() + r.height() - 2;
 	if (sunken) {
 		p->setPen(btnPal ? cdata->btnShades[2] : cdata->bgShades[2]);
 		p->drawLine(x1,y1,x1,y2); // left
@@ -494,11 +685,9 @@ BluecurveStyle::drawLightBevel(QPainter *p, const QStyleOption *opt,
 	}
 	
 	// Fill
-	if (fill) {
-		if (isScaled)
-			p->translate(-0.5, -0.5);		
+	if (fill)	
 		p->fillRect(r.adjusted(2, 2, -2, -2), *fill);
-	}
+		
 	p->restore();
 }
 
@@ -507,19 +696,8 @@ BluecurveStyle::drawGradientBox(QPainter *p, const QStyleOption *opt,
 								const BluecurveColorData *cdata,
 								qreal shade1, qreal shade2) const
 {
-	p->save();	
-	
-	const qreal dpr = getDpr(p);
-	QRect r; // Area over which to draw our gradient
-	bool isScaled = false;
-	if (!qFuzzyCompare(dpr, qreal(1))) {
-		isScaled = true;
-		const qreal inverseScale = qreal(1) / dpr;
-	    r = getScaledRect(opt->rect, dpr);
-		p->scale(inverseScale, inverseScale);
-	} else {
-		r = opt->rect;
-	}
+	p->save();
+	const QRect r = scalePainter(p, opt->rect);
 
 	// Gradient...
 	const bool horiz = !(opt->state & State_Horizontal); // If the widget is vertical, use a horizontal gradient
@@ -529,9 +707,6 @@ BluecurveStyle::drawGradientBox(QPainter *p, const QStyleOption *opt,
 	gradient.setColorAt(0, shade(opt->palette.highlight().color(), shade1));
 	gradient.setColorAt(1, shade(opt->palette.highlight().color(), shade2));
 	p->fillRect(gradRect, gradient);
-
-	if (isScaled)
-		p->translate(0.5,0.5);
 
 	// 3d border effect...
 	p->setPen(cdata->spots[2]);
@@ -584,18 +759,6 @@ void
 BluecurveStyle::drawPrimitive(PrimitiveElement pe, const QStyleOption *opt,
 							  QPainter *p, const QWidget *widget) const
 {
-
-	const qreal dpr = getDpr(p);
-	const qreal inverseScale = qreal(1) / dpr;
-	QRect r; // Drawing rectangle for elements which must not be scaled
-	bool isScaled = false;
-	if (!qFuzzyCompare(dpr, qreal(1))) {
-		isScaled = true;
-	    r = getScaledRect(opt->rect, dpr);
-	} else {
-		r = opt->rect;
-	}
-
 	const BluecurveColorData *cdata = lookupData(opt->palette);
 	if (!cdata)
 		return;
@@ -608,9 +771,9 @@ BluecurveStyle::drawPrimitive(PrimitiveElement pe, const QStyleOption *opt,
 	case PE_PanelButtonTool:
 	case PE_IndicatorButtonDropDown: {
 		const QStyleOptionButton *button = qstyleoption_cast<const QStyleOptionButton *>(opt);
-		bool enabled = opt->state & State_Enabled;
+		const bool enabled = opt->state & State_Enabled;
 		
-		const QBrush *fill;
+		const QBrush *fill = &opt->palette.button(); // default to the standard button fill
 
 		if (enabled && (opt->state & State_Sunken))
 			fill = &opt->palette.mid();
@@ -618,19 +781,19 @@ BluecurveStyle::drawPrimitive(PrimitiveElement pe, const QStyleOption *opt,
 			fill = &opt->palette.midlight();
 		else if (enabled && (opt->state & State_On))
 			fill = &opt->palette.mid();
-		else // flat buttons should never be filled in
-			fill = (button && (button->features & QStyleOptionButton::Flat)) ? nullptr : &opt->palette.button();
+		else if (button && (button->features & QStyleOptionButton::Flat))
+			// flat buttons should never be filled in
+			fill = nullptr;
 
 		if (fill) // buttons with no fill should have no border
 			drawLightBevel(p, opt, fill, true, true);
 
 		if (button && (button->features & QStyleOptionButton::DefaultButton)) {
+			// For default buttons, we draw a black border instead of the standard light bevel border
 			p->save();
-			if (isScaled) {
-				p->scale(inverseScale, inverseScale);
-				p->translate(0.5, 0.5);
-			}				
+		    const QRect r = scalePainter(p, opt->rect);
 			p->setPen(Qt::black);
+			p->setBrush(Qt::NoBrush);
 			p->drawRect(r.adjusted(0,0,-1,-1));
 			p->restore();
 		}
@@ -646,11 +809,8 @@ BluecurveStyle::drawPrimitive(PrimitiveElement pe, const QStyleOption *opt,
 		
 	case PE_FrameDefaultButton: {
 		p->save();
-		if (isScaled) {
-			p->scale(inverseScale, inverseScale);
-			p->translate(0.5, 0.5);
-		}
-		p->setPen(opt->palette.shadow().color());
+	    const QRect r = scalePainter(p, opt->rect);
+		p->setPen(Qt::black);
 		p->setBrush(Qt::NoBrush);
 		p->drawRect(r.adjusted(0,0,-1,-1));
 		p->restore();
@@ -669,18 +829,11 @@ BluecurveStyle::drawPrimitive(PrimitiveElement pe, const QStyleOption *opt,
 		proxy()->drawPrimitive(PE_PanelButtonTool, &button, p, widget);
 
 		// Draw icon
-		const int iconWidth(proxy()->pixelMetric(QStyle::PM_SmallIconSize, opt, widget));
+		const int iconExtent(proxy()->pixelMetric(QStyle::PM_SmallIconSize, opt, widget));
 		const QIcon icon = QIcon::fromTheme(QStringLiteral("tab-close"));
-		QIcon::State state = (opt->state & State_On) ? QIcon::On : QIcon::Off;
-
-#if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
-		QPixmap pixmap = icon.pixmap(QSize(iconWidth, iconWidth), dpr, QIcon::Normal, state);
-#else
-		QPixmap pixmap = icon.pixmap(widget ? widget->window()->windowHandle() : nullptr, QSize(iconWidth, iconWidth), QIcon::Normal, state);
-#endif
-		if (!(opt->state & State_Enabled))
-			pixmap = pixmap_saturate_and_pixelate(pixmap, DISABLED_ICON_SATURATION, true);
-		
+		const QIcon::State state = (opt->state & State_On) ? QIcon::On : QIcon::Off;
+		const QPixmap pixmap = iconPixmap(icon, QSize(iconExtent, iconExtent),
+										  state, opt, p, widget);
 	    proxy()->drawItemPixmap(p, button.rect, Qt::AlignCenter, pixmap);
 		
 		break;
@@ -690,10 +843,9 @@ BluecurveStyle::drawPrimitive(PrimitiveElement pe, const QStyleOption *opt,
 	// -------------------------------------------------------------------
 	case PE_IndicatorMenuCheckMark: {
 		p->save();
-		if (isScaled)
-			p->scale(inverseScale, inverseScale);
-		QPoint qp = QPoint(r.center().x() - RADIO_SIZE/4, 
-						   r.center().y() - RADIO_SIZE/2);
+		const QRect r = scalePainter(p, opt->rect);
+		const QPoint qp = QPoint(r.center().x() - RADIO_SIZE/4, 
+								 r.center().y() - RADIO_SIZE/2);
 		if (opt->state & State_Selected)
 			p->drawPixmap(qp, cdata->checkMark[0]);
 		else
@@ -704,6 +856,9 @@ BluecurveStyle::drawPrimitive(PrimitiveElement pe, const QStyleOption *opt,
 	}
 
 	case PE_IndicatorCheckBox: {
+		p->save();
+		const QRect r = scalePainter(p, opt->rect);
+		
 		int pix = 0;
 		if (opt->state & State_Sunken)
 			pix += 3;
@@ -713,18 +868,18 @@ BluecurveStyle::drawPrimitive(PrimitiveElement pe, const QStyleOption *opt,
 		else if (opt->state & State_NoChange)
 			pix += 2;
 
-		QPixmap checkPix = cdata->checkPix[pix];
+		const QPixmap checkPix = cdata->checkPix[pix];
 		const int offset = r.width()/2 - checkPix.width()/2;
 
-		p->save();
-		if (isScaled)
-			p->scale(inverseScale, inverseScale);
 		p->drawPixmap(r.x() + offset, r.y() + offset, checkPix);
 		p->restore();
 		break;
 	}
 
 	case PE_IndicatorRadioButton: {
+		p->save();
+		const QRect r = scalePainter(p, opt->rect);
+		
 		QPixmap radio(13,13); // Pixmap for drawing the radio button
 		QPainter radioPainter(&radio);
 
@@ -743,13 +898,9 @@ BluecurveStyle::drawPrimitive(PrimitiveElement pe, const QStyleOption *opt,
 		
 		radioPainter.drawPixmap(0,0, cdata->radioPix[pix]);
 		radioPainter.end();
-		radio.setMask(cdata->radioMask);
-		
-		p->save();
-		if (isScaled)
-			p->scale(inverseScale, inverseScale);
+		radio.setMask(cdata->radioMask);	   
 
-		int offset = r.width() / 2 - radio.width() / 2;
+		const int offset = r.width() / 2 - radio.width() / 2;
 		
 		p->drawPixmap(r.x() + offset, r.y() + offset, radio);
 		p->restore();
@@ -762,17 +913,13 @@ BluecurveStyle::drawPrimitive(PrimitiveElement pe, const QStyleOption *opt,
 		// Background fill
 		p->fillRect(opt->rect, opt->palette.window());		
 		p->save();
-		if (isScaled) {
-			p->scale(inverseScale, inverseScale);
-			p->translate(0.5, 0.5);
-		}
-		QStyle::State state = opt->state;
-		state |= State_Raised;
+	    const QRect r = scalePainter(p, opt->rect);
+		const QStyle::State state = opt->state | State_Raised;
 
 		if (state & State_Horizontal) {
 			int xx = r.left() + (r.width() - 4) / 2;
 			int yy = r.top() + 3;
-			int nLines = (r.height() - 6) / 5;
+			const int nLines = (r.height() - 6) / 5;
 
 			for (int i = 0; i < nLines; yy += 5, i++) {
 				p->setPen(cdata->bgShades[5]);
@@ -783,7 +930,7 @@ BluecurveStyle::drawPrimitive(PrimitiveElement pe, const QStyleOption *opt,
 		} else {
 			int xx = r.left() + 3;
 			int yy = r.top() + (r.height() - 4) / 2;
-			int nLines = (r.width() - 6) / 4;
+			const int nLines = (r.width() - 6) / 4;
 
 			for (int i = 0; i < nLines; xx += 5, i++) {
 				p->setPen(cdata->bgShades[5]);
@@ -800,12 +947,9 @@ BluecurveStyle::drawPrimitive(PrimitiveElement pe, const QStyleOption *opt,
 	}
 
 	case PE_IndicatorToolBarSeparator: {
-		if (r.width() > 20 || r.height() > 20) {
+		if (opt->rect.width() > 20 || opt->rect.height() > 20) {
 			p->save();
-			if (isScaled) {
-				p->scale(inverseScale, inverseScale);
-				p->translate(0.5, 0.5);
-			}
+		    const QRect r = scalePainter(p, opt->rect);
 			if (opt->state & State_Horizontal) {
 				p->setPen(cdata->bgShades[5]);
 				p->drawLine(r.left() + 1, r.top() + 6, r.left() + 1, r.bottom() - 6);
@@ -826,8 +970,10 @@ BluecurveStyle::drawPrimitive(PrimitiveElement pe, const QStyleOption *opt,
 	}
 
 	case PE_IndicatorDockWidgetResizeHandle: {
+		// The dock widget resize handle should be drawn identically to a splitter,
+		// just how GTK does things.
 		QStyleOption dockWidgetHandle(*opt);
-		bool horizontal = opt->state & State_Horizontal;
+		const bool horizontal = opt->state & State_Horizontal;
         dockWidgetHandle.state.setFlag(State_Horizontal, !horizontal);
 		proxy()->drawControl(CE_Splitter, &dockWidgetHandle, p, widget);
 		break;
@@ -835,17 +981,53 @@ BluecurveStyle::drawPrimitive(PrimitiveElement pe, const QStyleOption *opt,
 
 	// FRAMES
 	// -------------------------------------------------------------------
-	case PE_Frame:
+	case PE_Frame: {
+		const QStyleOptionFrame *frame = qstyleoption_cast<const QStyleOptionFrame *>(opt);
+		if (!frame || frame->lineWidth >= 2)
+			// As a default, we just draw a regular light bevel
+			drawLightBevel(p, opt);
+		else if (frame->lineWidth == 1) {
+			// If the line width is 1, we draw a 1 line width frame...
+			// The frame never appears flat, to remain consistent with the light bevel
+			// If the linewidth is 0, then just don't draw anything!
+			const bool sunken = (frame->state & (State_On | State_Sunken));
+			
+			p->save();
+			const QRect r = scalePainter(p, frame->rect);				
+			const int x1 = r.x(); const int y1 = r.y();
+			const int x2 = r.x() + r.width() - 1; const int y2 = r.y() + r.height() - 1;
+			if (sunken) {
+				p->setPen(cdata->bgShades[5]);
+				p->drawLine(x1,y1,x1,y2); // left
+				p->drawLine(x1,y1,x2,y1); // top
+				p->setPen(Qt::white);
+				p->drawLine(x1,y2,x2,y2); // bottom
+				p->drawLine(x2,y1,x2,y2); // right
+			} else {
+				p->setPen(cdata->bgShades[5]);
+				p->drawLine(x1,y2,x2,y2); // bottom
+				p->drawLine(x2,y1,x2,y2); // right
+				p->setPen(Qt::white);
+				p->drawLine(x1,y1,x1,y2); // left
+				p->drawLine(x1,y1,x2,y1); // top
+			}
+
+			p->restore();
+		}
+		break;
+	}
+
 	case PE_FrameWindow:
 	case PE_FrameDockWidget:
-	case PE_FrameMenu:
-	case PE_FrameTabWidget: {
-		if (pe == PE_FrameTabWidget)
-			drawLightBevel(p, opt, nullptr, false, true);
-		else		
-			drawLightBevel(p, opt);
+	case PE_FrameMenu: {
+		drawLightBevel(p, opt);
 		break;
-	}  		
+	}
+
+	case PE_FrameTabWidget: {
+		drawLightBevel(p, opt, nullptr, false, true);
+		break;
+	}
 
 	case PE_FrameTabBarBase: {
 		const QStyleOptionTabBarBase *tbb = qstyleoption_cast<const QStyleOptionTabBarBase *>(opt);
@@ -853,10 +1035,7 @@ BluecurveStyle::drawPrimitive(PrimitiveElement pe, const QStyleOption *opt,
 			break;
 
 		p->save();
-		if (isScaled) {
-			p->scale(inverseScale, inverseScale);
-			p->translate(0.5, 0.5);
-		}
+	    const QRect r = scalePainter(p, opt->rect);
 
 		// For the tab bar base, simply draw the side of the light bevel facing the tab bar
 		switch (tbb->shape) {
@@ -906,10 +1085,7 @@ BluecurveStyle::drawPrimitive(PrimitiveElement pe, const QStyleOption *opt,
 			break;
 
 		p->save();
-		if (isScaled) {
-			p->scale(inverseScale, inverseScale);
-			p->translate(0.5, 0.5);
-		}
+	    const QRect r = scalePainter(p, opt->rect);
 
 		if (frame->features & QStyleOptionFrame::Flat) {
 			// If the frame is flat, draw only the top part
@@ -936,12 +1112,8 @@ BluecurveStyle::drawPrimitive(PrimitiveElement pe, const QStyleOption *opt,
 	}
 		
 	case PE_FrameFocusRect: {
-
 		p->save();
-		if (isScaled) {
-			p->scale(inverseScale, inverseScale);
-			p->translate(0.5, 0.5);
-		}
+	    const QRect r = scalePainter(p, opt->rect);
 		
 		p->setPen(Qt::black);
 		int rw = r.width(), rh = r.height(), rx = r.x(), ry = r.y();
@@ -978,11 +1150,19 @@ BluecurveStyle::drawPrimitive(PrimitiveElement pe, const QStyleOption *opt,
 	// PANELS
 	// -------------------------------------------------------------------
 	case PE_PanelLineEdit: {
-		drawTextRect(p, opt, &opt->palette.base());
+		if (const QStyleOptionFrame *lineedit = qstyleoption_cast<const QStyleOptionFrame *>(opt)) {
+			// Only draw the outline if the line width > 0.
+			if (lineedit->lineWidth > 0)
+				drawTextRect(p, opt, &opt->palette.base());
+			else
+				p->fillRect(opt->rect, opt->palette.base());
+		}
 		break;
 	}
 
 	case PE_PanelMenu: {
+		// Do *only* the fill here, the menu frame is handled by
+		// PE_FrameMenu
 		p->fillRect(opt->rect, opt->palette.window());
 		break;
 	}
@@ -990,34 +1170,26 @@ BluecurveStyle::drawPrimitive(PrimitiveElement pe, const QStyleOption *opt,
 	case PE_PanelMenuBar: {
 		p->fillRect(opt->rect, opt->palette.button());
 		p->save();
-		if (isScaled) {
-			p->scale(inverseScale, inverseScale);
-			p->translate(0.5, 0.5);
-		}
+	    const QRect r = scalePainter(p, opt->rect);
 		
 		p->setPen(cdata->btnShades[3]);
 		p->drawLine(r.left(), r.bottom(), r.right(), r.bottom());
 
-		p->restore();
-		
+		p->restore();		
 		break;
 	}
 
 	case PE_PanelStatusBar: {
 		p->fillRect(opt->rect, opt->palette.window());
 		p->save();
-		if (isScaled) {
-			p->scale(inverseScale, inverseScale);
-			p->translate(0.5, 0.5);
-		}
+	    const QRect r = scalePainter(p, opt->rect);
 		
 		p->setPen(cdata->bgShades[3]);
 		p->drawLine(r.left(), r.top(), r.right(), r.top());
 		p->setPen(cdata->bgShades[0]);
 	    p->drawLine(r.left(), r.top()+1, r.right(), r.top()+1);
 
-		p->restore();
-		
+		p->restore();		
 		break;
 	}
 
@@ -1027,11 +1199,9 @@ BluecurveStyle::drawPrimitive(PrimitiveElement pe, const QStyleOption *opt,
 	case PE_IndicatorArrowDown:
 	case PE_IndicatorArrowRight:
 	case PE_IndicatorArrowLeft: {
+		// Scale the painter before drawing the arrows
 		p->save();
-		if (isScaled) {
-			p->scale(inverseScale, inverseScale);
-			p->translate(0.5, 0.5);
-		}
+	    const QRect r = scalePainter(p, opt->rect);
 		
 		// get button geometry
 		// add 1px of margin to make room for arrow shadow
@@ -1050,8 +1220,7 @@ BluecurveStyle::drawPrimitive(PrimitiveElement pe, const QStyleOption *opt,
 
 		drawArrow(p, pe, x, y, width, height);
 
-		p->restore();
-		
+		p->restore();		
 		break;
 	}
 	case PE_IndicatorHeaderArrow: {
@@ -1090,18 +1259,7 @@ BluecurveStyle::drawPrimitive(PrimitiveElement pe, const QStyleOption *opt,
 void
 BluecurveStyle::drawControl(ControlElement control, const QStyleOption *opt,
 							QPainter *p, const QWidget *widget) const
-{
-	const qreal dpr = getDpr(p);
-	const qreal inverseScale = qreal(1) / dpr;
-	QRect r; // Drawing rectangle for elements which must not be scaled
-	bool isScaled = false;
-	if (!qFuzzyCompare(dpr, qreal(1))) {
-		isScaled = true;
-	    r = getScaledRect(opt->rect, dpr);
-	} else {
-		r = opt->rect;
-	}
-	
+{	
 	const BluecurveColorData *cdata = lookupData(opt->palette);
 	
 	switch (control) {
@@ -1109,7 +1267,8 @@ BluecurveStyle::drawControl(ControlElement control, const QStyleOption *opt,
 	// -------------------------------------------------------------------
 	case CE_CheckBox:
 	case CE_RadioButton: {
-		if (opt->state & State_MouseOver) // draw the highlight if hovered, and then pass on to QCommonStyle
+		if (opt->state & State_MouseOver)
+			// draw the highlight if hovered, and then pass on to QCommonStyle
 			p->fillRect(opt->rect, opt->palette.midlight());
 		QCommonStyle::drawControl(control, opt, p, widget);
 		break;
@@ -1128,18 +1287,14 @@ BluecurveStyle::drawControl(ControlElement control, const QStyleOption *opt,
 		p->fillRect(opt->rect, opt->palette.window());
 
 		p->save();
-		if (isScaled) {
-			p->scale(inverseScale, inverseScale);
-			p->translate(0.5, 0.5);
-		}
+	    const QRect r = scalePainter(p, opt->rect);
 		
 		p->setPen(cdata->bgShades[0]);
 		p->drawLine(r.left(), r.top(), r.right(), r.top());
 		p->setPen(cdata->bgShades[3]);
 		p->drawLine(r.left(), r.bottom(), r.right(), r.bottom());
 
-		p->restore();
-		
+		p->restore();		
 		break;
 	}
 
@@ -1150,10 +1305,7 @@ BluecurveStyle::drawControl(ControlElement control, const QStyleOption *opt,
 			p->fillRect(opt->rect, opt->palette.midlight());
 
 		p->save();
-		if (isScaled) {
-			p->scale(inverseScale, inverseScale);
-			p->translate(0.5, 0.5);
-		}		
+	    const QRect r = scalePainter(p, opt->rect);
 
 		if (opt->state & State_Horizontal) {
 			int xx = r.left() + (r.width() - 4) / 2;
@@ -1180,7 +1332,6 @@ BluecurveStyle::drawControl(ControlElement control, const QStyleOption *opt,
 		}
 
 		p->restore();
-
 		break;
 	}
 
@@ -1188,10 +1339,7 @@ BluecurveStyle::drawControl(ControlElement control, const QStyleOption *opt,
 	// -------------------------------------------------------------------
 	case CE_RubberBand: {
 		p->save();
-		if (isScaled) {
-			p->scale(inverseScale, inverseScale);
-			p->translate(0.5, 0.5);
-		}
+	    const QRect r = scalePainter(p, opt->rect);
 
 		const QColor penCol = opt->palette.highlight().color();
 	    QColor brushCol = penCol;
@@ -1214,11 +1362,11 @@ BluecurveStyle::drawControl(ControlElement control, const QStyleOption *opt,
 			return;
 
 		// Compute state for the button (if the scrollbar is at the edge, it *must* be disabled
-		bool isMin = (scrollbar->sliderValue <= scrollbar->minimum); // first check if the scrollbar is at min or max value
-        bool isMax = (scrollbar->sliderValue >= scrollbar->maximum);
-		bool isStart = scrollbar->upsideDown ? isMax : isMin;
-        bool isEnd   = scrollbar->upsideDown ? isMin : isMax;
-		bool disabled = ((control == CE_ScrollBarSubLine) && isStart) || ((control == CE_ScrollBarAddLine) && isEnd);
+		const bool isMin = (scrollbar->sliderValue <= scrollbar->minimum); // first check if the scrollbar is at min or max value
+        const bool isMax = (scrollbar->sliderValue >= scrollbar->maximum);
+		const bool isStart = scrollbar->upsideDown ? isMax : isMin;
+        const bool isEnd   = scrollbar->upsideDown ? isMin : isMax;
+		const bool disabled = ((control == CE_ScrollBarSubLine) && isStart) || ((control == CE_ScrollBarAddLine) && isEnd);
 
 		// Palette used for scrollbar
 		QPalette pal = scrollbar->palette;
@@ -1267,10 +1415,7 @@ BluecurveStyle::drawControl(ControlElement control, const QStyleOption *opt,
 		p->fillRect(opt->rect, cdata->bgShades[3]);
 
 		p->save();
-		if (isScaled) {
-			p->scale(inverseScale, inverseScale);
-			p->translate(0.5, 0.5);
-		}
+	    const QRect r = scalePainter(p, opt->rect);
 		
 		p->setPen(cdata->bgShades[5]);
 		if (opt->state & State_Horizontal) {
@@ -1286,9 +1431,7 @@ BluecurveStyle::drawControl(ControlElement control, const QStyleOption *opt,
 		break;
 	}
 
-	case CE_ScrollBarSlider: {
-		int x1, y1;
-
+	case CE_ScrollBarSlider: {		
 		// Highlight on mouse over
 		QStyleOption bevel(*opt);
 	    bevel.state = (opt->state & ~State_Sunken) | State_Raised;
@@ -1300,10 +1443,8 @@ BluecurveStyle::drawControl(ControlElement control, const QStyleOption *opt,
 			break;
 
 		p->save();
-		if (isScaled) {
-			p->scale(inverseScale, inverseScale);
-			p->translate(0.5, 0.5);
-		}
+	    const QRect r = scalePainter(p, opt->rect);
+		int x1, y1;
 
 		// Scrollbar diagonal handle
 		p->setPen(cdata->btnShades[5]);
@@ -1353,32 +1494,26 @@ BluecurveStyle::drawControl(ControlElement control, const QStyleOption *opt,
 			tf |= Qt::TextHideMnemonic;
 
 		if (button->features & QStyleOptionButton::HasMenu) {
-			int indicatorSize = proxy()->pixelMetric(PM_MenuButtonIndicator, button, widget);
+			const int indicatorSize = proxy()->pixelMetric(PM_MenuButtonIndicator, button, widget);
 			if (button->direction == Qt::LeftToRight)
-				textRect = textRect.adjusted(0, 0, -indicatorSize, 0);
+				textRect.adjust(0, 0, -indicatorSize, 0);
 			else
-				textRect = textRect.adjusted(indicatorSize, 0, 0, 0);
+				textRect.adjust(indicatorSize, 0, 0, 0);
 		}
 
 		if (!button->icon.isNull()) {
-			QIcon::Mode mode = QIcon::Normal; // Always use normal mode, per GTK 2 behaviour
-			QIcon::State state = (button->state & State_On) ? QIcon::On : QIcon::Off;
-
-#if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
-			QPixmap pixmap = button->icon.pixmap(button->iconSize, dpr, mode, state);
-#else
-			QPixmap pixmap = button->icon.pixmap(widget ? widget->window()->windowHandle() : nullptr, button->iconSize, mode, state);
-#endif
-			if (!(button->state & State_Enabled))
-				pixmap = pixmap_saturate_and_pixelate(pixmap, 0.8, true);
-
-			int pixmapWidth = pixmap.width() / pixmap.devicePixelRatio();
-			int pixmapHeight = pixmap.height() / pixmap.devicePixelRatio();
+			const QIcon::State state = (button->state & State_On) ? QIcon::On : QIcon::Off;
+			const QPixmap pixmap = iconPixmap(button->icon, button->iconSize,
+											  state, opt, p, widget);
+			
+			const int pixmapWidth = pixmap.width() / pixmap.devicePixelRatio();
+			const int pixmapHeight = pixmap.height() / pixmap.devicePixelRatio();
+			const int iconSpacing = 4;//### 4 is currently hardcoded in QPushButton::sizeHint()
+			
 			int labelWidth = pixmapWidth;
-			int labelHeight = pixmapHeight;
-			int iconSpacing = 4;//### 4 is currently hardcoded in QPushButton::sizeHint()
+			const int labelHeight = pixmapHeight;			
 			if (!button->text.isEmpty()) {
-				int textWidth = button->fontMetrics.boundingRect(opt->rect, tf, button->text).width();
+				const int textWidth = button->fontMetrics.boundingRect(opt->rect, tf, button->text).width();
 				labelWidth += (textWidth + iconSpacing);
 			}
 
@@ -1403,8 +1538,7 @@ BluecurveStyle::drawControl(ControlElement control, const QStyleOption *opt,
 				iconRect.translate(proxy()->pixelMetric(PM_ButtonShiftHorizontal, opt, widget),
 								   proxy()->pixelMetric(PM_ButtonShiftVertical, opt, widget));
 
-			p->drawPixmap(iconRect, pixmap);
-			
+			proxy()->drawItemPixmap(p, iconRect, Qt::AlignCenter, pixmap);			
 		} else {
 			tf |= Qt::AlignHCenter;
 		}
@@ -1428,7 +1562,7 @@ BluecurveStyle::drawControl(ControlElement control, const QStyleOption *opt,
 			shiftY = proxy()->pixelMetric(PM_ButtonShiftVertical, toolbutton, widget);
 		}
 
-		bool hasArrow = toolbutton->features & QStyleOptionToolButton::Arrow;
+		const bool hasArrow = toolbutton->features & QStyleOptionToolButton::Arrow;
 		if (((!hasArrow && toolbutton->icon.isNull()) && !toolbutton->text.isEmpty())
 			|| toolbutton->toolButtonStyle == Qt::ToolButtonTextOnly) {
 			int alignment = Qt::AlignCenter | Qt::TextShowMnemonic;
@@ -1439,7 +1573,6 @@ BluecurveStyle::drawControl(ControlElement control, const QStyleOption *opt,
 								  opt->state & State_Enabled, toolbutton->text,
 								  QPalette::ButtonText);
 		} else {
-
 			auto drawToolArrow = [this, toolbutton, p, widget](const QRect &rect) {
 				PrimitiveElement pe;
 				switch (toolbutton->arrowType) {
@@ -1467,19 +1600,9 @@ BluecurveStyle::drawControl(ControlElement control, const QStyleOption *opt,
 			QSize pmSize = toolbutton->iconSize;
 			if (!toolbutton->icon.isNull()) {
 				QIcon::State state = toolbutton->state & State_On ? QIcon::On : QIcon::Off;
-				QIcon::Mode mode = QIcon::Normal;
 
-#if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
-			    pm = toolbutton->icon.pixmap(toolbutton->rect.size().boundedTo(toolbutton->iconSize),
-											 dpr, mode, state);
-#else
-				pm = toolbutton->icon.pixmap(widget ? widget->window()->windowHandle() : nullptr,
-											 toolbutton->rect.size().boundedTo(toolbutton->iconSize),
-											 mode, state);
-#endif
-				if (!(toolbutton->state & State_Enabled))
-					pm = pixmap_saturate_and_pixelate(pm, 0.8, true);
-
+				pm = iconPixmap(toolbutton->icon, toolbutton->rect.size().boundedTo(toolbutton->iconSize),
+								state, opt, p, widget);
 				pmSize = pm.size() / pm.devicePixelRatio();
 			}
 
@@ -1535,28 +1658,20 @@ BluecurveStyle::drawControl(ControlElement control, const QStyleOption *opt,
 		const QStyleOptionTab *tb = qstyleoption_cast<const QStyleOptionTab *>(opt);
 		if (!tb)
 			break;
-		QTabBar::Shape tbs = tb->shape;
-		bool selected = tb->state & State_Selected;
-		bool first = tb->position == QStyleOptionTab::Beginning || tb->position == QStyleOptionTab::OnlyOneTab;
-		bool last = tb->position == QStyleOptionTab::End || tb->position == QStyleOptionTab::OnlyOneTab;
+		const QTabBar::Shape tbs = tb->shape;
+		const bool selected = tb->state & State_Selected;
+		const bool first = tb->position == QStyleOptionTab::Beginning || tb->position == QStyleOptionTab::OnlyOneTab;
+		const bool last = tb->position == QStyleOptionTab::End || tb->position == QStyleOptionTab::OnlyOneTab;
 		const int baseOverlap = proxy()->pixelMetric(PM_TabBarBaseOverlap);
 		QRect tr, fr;	
 
 		p->save();
-		if (isScaled) {
-			p->scale(inverseScale, inverseScale);
-			p->translate(0.5, 0.5);
-		}
-
+		
 		switch (tbs) {
 		case QTabBar::RoundedNorth:
 		case QTabBar::TriangularNorth: {
 			// Rect calculations
-			QRect tabRect = tb->rect.adjusted( (selected && !first) ? -1 : 0, !selected ? 1 : 0, !last ? 1 : 0, 0);
-			if (isScaled)
-				tr = getScaledRect(tabRect, dpr);
-			else
-				tr = tabRect;
+			tr = scalePainter(p, tb->rect.adjusted( (selected && !first) ? -1 : 0, !selected ? 1 : 0, !last ? 1 : 0, 0));
 			
 			// Tab border
 			p->setPen(cdata->bgShades[6]);
@@ -1581,11 +1696,7 @@ BluecurveStyle::drawControl(ControlElement control, const QStyleOption *opt,
 		case QTabBar::RoundedSouth:
 		case QTabBar::TriangularSouth: {
 			// Rect calculations
-			QRect tabRect = tb->rect.adjusted( (selected && !first) ? -1 : 0, 0, !last ? 1 : 0, !selected ? -1 : 0);
-			if (isScaled)
-				tr = getScaledRect(tabRect, dpr);
-			else
-				tr = tabRect;
+			tr = scalePainter(p, tb->rect.adjusted( (selected && !first) ? -1 : 0, 0, !last ? 1 : 0, !selected ? -1 : 0));
 			
 			// Tab border
 			p->setPen(cdata->bgShades[6]);
@@ -1611,11 +1722,7 @@ BluecurveStyle::drawControl(ControlElement control, const QStyleOption *opt,
 		case QTabBar::RoundedWest:
 		case QTabBar::TriangularWest: {
 			// Rect calculations
-			QRect tabRect = tb->rect.adjusted(!selected ? 1 : 0, (selected && !first) ? -1 : 0, 0, !last ? 1 : 0);
-			if (isScaled)
-				tr = getScaledRect(tabRect, dpr);
-			else
-				tr = tabRect;
+			tr = scalePainter(p, tb->rect.adjusted(!selected ? 1 : 0, (selected && !first) ? -1 : 0, 0, !last ? 1 : 0));
 			
 			// Tab border
 			p->setPen(cdata->bgShades[6]);
@@ -1640,11 +1747,7 @@ BluecurveStyle::drawControl(ControlElement control, const QStyleOption *opt,
 		case QTabBar::RoundedEast:
 		case QTabBar::TriangularEast: {
 			// Rect calculations
-			QRect tabRect = tb->rect.adjusted(0, (selected && !first) ? -1 : 0, !selected ? -1 : 0, !last ? 1 : 0);
-			if (isScaled)
-				tr = getScaledRect(tabRect, dpr);
-			else
-				tr = tabRect;
+			tr = scalePainter(p, tb->rect.adjusted(0, (selected && !first) ? -1 : 0, !selected ? -1 : 0, !last ? 1 : 0));
 			
 			// Tab border
 			p->setPen(cdata->bgShades[6]);
@@ -1665,24 +1768,15 @@ BluecurveStyle::drawControl(ControlElement control, const QStyleOption *opt,
 			fr = tr.adjusted(selected ? 0 : 2, (selected || first) ? 2 : 1, -2, -2);
 			
 			break;
-		}
-
-		default: {
-			// Should never reach here, but we leave it in case Qt introduces new tab shapes
-			break;
-		}
-			
+		}			
 		}
 
 		// Apply the fill
-		if (isScaled)
-			p->translate(-0.5,-0.5);
 		p->fillRect(fr, selected ? tb->palette.window() : tb->palette.mid());
 		
 		p->restore();		
 		break;
 	}
-
 
 	case CE_TabBarTabLabel: {
 		const QStyleOptionTab *tab = qstyleoption_cast<const QStyleOptionTab *>(opt);
@@ -1690,7 +1784,7 @@ BluecurveStyle::drawControl(ControlElement control, const QStyleOption *opt,
 			break;
 
 		QRect tr = tab->rect;
-		bool verticalTabs = tab->shape == QTabBar::RoundedEast
+		const bool verticalTabs = tab->shape == QTabBar::RoundedEast
 			|| tab->shape == QTabBar::RoundedWest
 			|| tab->shape == QTabBar::TriangularEast
 			|| tab->shape == QTabBar::TriangularWest;
@@ -1720,16 +1814,10 @@ BluecurveStyle::drawControl(ControlElement control, const QStyleOption *opt,
 		tr = proxy()->subElementRect(SE_TabBarTabText, opt, widget); //we compute tr twice because the style may override subElementRect
 
 		if (!tab->icon.isNull()) {
-#if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)			
-			QPixmap tabIcon = tab->icon.pixmap(tab->iconSize, dpr, QIcon::Normal,
-											   (tab->state & State_Selected) ? QIcon::On : QIcon::Off);
-#else
-			QPixmap tabIcon = tab->icon.pixmap(widget ? widget->window()->windowHandle() : nullptr, tab->iconSize, QIcon::Normal,
-											   (tab->state & State_Selected) ? QIcon::On : QIcon::Off);
-#endif
-			if (!(tab->state & State_Enabled))
-				tabIcon = pixmap_saturate_and_pixelate(tabIcon, 0.8, true);			
-			p->drawPixmap(iconRect.x(), iconRect.y(), tabIcon);
+			const QIcon::State state = (tab->state & State_Selected) ? QIcon::On : QIcon::Off;
+			const QPixmap pixmap = iconPixmap(tab->icon, tab->iconSize,
+											  state, opt, p, widget);
+			proxy()->drawItemPixmap(p, iconRect, Qt::AlignCenter, pixmap);
 		}
 
 		proxy()->drawItemText(p, tr, alignment, tab->palette, tab->state & State_Enabled, tab->text,
@@ -1758,13 +1846,10 @@ BluecurveStyle::drawControl(ControlElement control, const QStyleOption *opt,
 	// -------------------------------------------------------------------
 	case CE_ToolBoxTabShape: {
 		// Use the same background as a regular tab
-		bool selected = opt->state & State_Selected;
+		const bool selected = opt->state & State_Selected;
 		
 		p->save();
-		if (isScaled) {
-			p->scale(inverseScale, inverseScale);
-			p->translate(0.5, 0.5);
-		}
+		const QRect r = scalePainter(p, opt->rect);
 			
 		// Tab border
 		p->setPen(cdata->bgShades[6]);
@@ -1781,8 +1866,6 @@ BluecurveStyle::drawControl(ControlElement control, const QStyleOption *opt,
 
 		// Fill rectangle
 		QRect fr = r.adjusted(2, 2, -2, 0);
-		if (isScaled)
-			p->translate(-0.5,-0.5);
 		p->fillRect(fr, selected ? opt->palette.window() : opt->palette.mid());
 		p->restore();
 		
@@ -1794,20 +1877,11 @@ BluecurveStyle::drawControl(ControlElement control, const QStyleOption *opt,
 		if (!tb)
 			break;
 
-		bool enabled = tb->state & State_Enabled;
-		bool selected = tb->state & State_Selected;
-		int iconExtent = proxy()->pixelMetric(QStyle::PM_SmallIconSize, tb, widget);
+		const int iconExtent = proxy()->pixelMetric(QStyle::PM_SmallIconSize, tb, widget);
+		const QPixmap pm = iconPixmap(tb->icon, QSize(iconExtent, iconExtent),
+									  QIcon::Off, opt, p, widget);
 
-#if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
-		QPixmap pm = tb->icon.pixmap(QSize(iconExtent,iconExtent), dpr, QIcon::Normal, selected ? QIcon::On : QIcon::Off);
-#else
-		QPixmap pm = tb->icon.pixmap(widget ? widget->window()->windowHandle() : nullptr,
-									 QSize(iconExtent,iconExtent), QIcon::Normal, selected ? QIcon::On : QIcon::Off);
-#endif
-		if (!enabled)
-			pm = pixmap_saturate_and_pixelate(pm, DISABLED_ICON_SATURATION, true);
-
-		QRect cr = proxy()->subElementRect(QStyle::SE_ToolBoxTabContents, tb, widget);
+		const QRect cr = proxy()->subElementRect(QStyle::SE_ToolBoxTabContents, tb, widget);
 		QRect tr, ir;
 		int ih = 0;
 		if (pm.isNull()) {
@@ -1820,7 +1894,7 @@ BluecurveStyle::drawControl(ControlElement control, const QStyleOption *opt,
 			tr = QRect(ir.right(), cr.top(), cr.width() - ir.right() - 4, cr.height());
 		}
 
-		QString txt = tb->fontMetrics.elidedText(tb->text, Qt::ElideRight, tr.width());
+		const QString txt = tb->fontMetrics.elidedText(tb->text, Qt::ElideRight, tr.width());
 		
 		if (ih)
 			p->drawPixmap(ir.left(), (tb->rect.height() - ih) / 2, pm);
@@ -1828,7 +1902,7 @@ BluecurveStyle::drawControl(ControlElement control, const QStyleOption *opt,
 		int alignment = Qt::AlignLeft | Qt::AlignVCenter | Qt::TextShowMnemonic;
 		if (!proxy()->styleHint(QStyle::SH_UnderlineShortcut, tb, widget))
 			alignment |= Qt::TextHideMnemonic;
-		proxy()->drawItemText(p, tr, alignment, tb->palette, enabled, txt, QPalette::ButtonText);
+		proxy()->drawItemText(p, tr, alignment, tb->palette, tb->state & State_Enabled, txt, QPalette::ButtonText);
 
 		if (!txt.isEmpty() && opt->state & State_HasFocus) {
 			QStyleOptionFocusRect opt;
@@ -1855,21 +1929,18 @@ BluecurveStyle::drawControl(ControlElement control, const QStyleOption *opt,
 		const int checkcol = qMax<int>(menuitem->maxIconWidth, 22);
 		const int iconExtent = proxy()->pixelMetric(PM_SmallIconSize, opt, widget);
 		
-		bool enabled = menuitem->state & State_Enabled;
-		bool checked = menuitem->checkType != QStyleOptionMenuItem::NotCheckable
+		const bool enabled = menuitem->state & State_Enabled;
+		const bool checked = menuitem->checkType != QStyleOptionMenuItem::NotCheckable
 			? menuitem->checked : false;
-		bool active = menuitem->state & State_Selected;
-	    bool reverse = (menuitem->direction == Qt::RightToLeft);
+		const bool active = menuitem->state & State_Selected;
+	    const bool reverse = menuitem->direction == Qt::RightToLeft;
 
 		// Separator
 		if ( menuitem->menuItemType == QStyleOptionMenuItem::Separator ) {
 			p->fillRect(menuitem->rect, menuitem->palette.window());
 
 			p->save();
-			if (isScaled) {
-				p->scale(inverseScale, inverseScale);
-				p->translate(0.5, 0.5);
-			}
+		    const QRect r = scalePainter(p, opt->rect);
 			
 			p->setPen(cdata->bgShades[2]);
 			p->drawLine(r.left() + 6, r.top() + 4, r.right() - 6, r.top() + 4);
@@ -1892,7 +1963,7 @@ BluecurveStyle::drawControl(ControlElement control, const QStyleOption *opt,
 		int x,y,w,h;
 		menuitem->rect.getRect(&x,&y,&w,&h);
 		// NB: the space for the check mark and arrow indicator are *always* reserved
-	    const int crPadding = qBound(0, menuitem->rect.height() / 2, 2);
+	    const int crPadding = qBound(0, menuitem->rect.height() / 2, 2); // Vertical padding for check mark
 		QRect cr(x + MENU_XTHICKNESS, y+crPadding, checkcol, h - crPadding*2); // Check mark rect
 		QRect sr(x + w - MENU_XTHICKNESS - MENU_ARROW_WIDTH, y + (h - MENU_ARROW_HEIGHT)/2, MENU_ARROW_WIDTH, MENU_ARROW_HEIGHT); // arrow indicator rect		
 		QRect tr(sr.left() - MENU_HMARGIN - tab, y, tab, h); // tab/accelerator rect
@@ -1913,20 +1984,11 @@ BluecurveStyle::drawControl(ControlElement control, const QStyleOption *opt,
 				checkFrame.state |= State_Sunken;
 				drawLightBevel(p, &checkFrame, active ? &menuitem->palette.midlight() : &menuitem->palette.mid(), true, true);
 			}
-						
-			const auto state = checked ? QIcon::On : QIcon::Off;
-#if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
-			QPixmap pixmap = menuitem->icon.pixmap(QSize(iconExtent,iconExtent), dpr, QIcon::Normal, state);
-#else
-			QPixmap pixmap = menuitem->icon.pixmap(widget ? widget->window()->windowHandle() : nullptr,
-												   QSize(iconExtent,iconExtent), QIcon::Normal, state);
-#endif
-			if (!enabled)
-				pixmap = pixmap_saturate_and_pixelate(pixmap, DISABLED_ICON_SATURATION, true);
-			QRect pmr(QPoint(0, 0), pixmap.size() / pixmap.devicePixelRatio());
-			pmr.moveCenter(cr.center());
-			p->setPen(menuitem->palette.text().color());
-			p->drawPixmap(pmr.topLeft(), pixmap);
+
+			const QIcon::State state = checked ? QIcon::On : QIcon::Off;
+			const QPixmap pixmap = iconPixmap(menuitem->icon, QSize(iconExtent, iconExtent),
+											  state, opt, p, widget);
+			proxy()->drawItemPixmap(p, cr, Qt::AlignCenter, pixmap);
 		} else if (checked) {
 			QStyleOption check(*menuitem);
 			check.rect = cr;
@@ -1946,14 +2008,14 @@ BluecurveStyle::drawControl(ControlElement control, const QStyleOption *opt,
 			// draw accelerator/tab-text
 			if (t >= 0) {
 				const QString textToDraw = s.mid(t + 1).toString();
-				int alignFlag = tf | ( reverse ? Qt::AlignLeft : Qt::AlignRight );
+				const int alignFlag = tf | ( reverse ? Qt::AlignLeft : Qt::AlignRight );
 				proxy()->drawItemText(p, tr, alignFlag, menuitem->palette, enabled,
 									  textToDraw, textRole);
 			}
 
 			// Draw main item text
 			const QString textToDraw = s.left(t).toString();
-			int alignFlag = tf | ( reverse ? Qt::AlignRight : Qt::AlignLeft );
+			const int alignFlag = tf | ( reverse ? Qt::AlignRight : Qt::AlignLeft );
 			proxy()->drawItemText(p, ir, alignFlag, menuitem->palette, enabled,
 								  textToDraw, textRole);
 		}
@@ -1968,7 +2030,7 @@ BluecurveStyle::drawControl(ControlElement control, const QStyleOption *opt,
 	}
 
 	case CE_MenuBarEmptyArea: {
-		p->fillRect(r, opt->palette.button());
+		p->fillRect(opt->rect, opt->palette.button());
 		break;
 	}
 
@@ -2000,10 +2062,7 @@ BluecurveStyle::drawControl(ControlElement control, const QStyleOption *opt,
 	// -------------------------------------------------------------------
 	case CE_ProgressBarGroove: {
 		p->save();
-		if (isScaled) {
-			p->scale(inverseScale, inverseScale);
-			p->translate(0.5, 0.5);
-		}
+	    const QRect r = scalePainter(p, opt->rect);
 		
 		p->setBrush(cdata->bgShades[3]);
 		p->setPen(cdata->bgShades[5]);
@@ -2081,8 +2140,8 @@ BluecurveStyle::drawControl(ControlElement control, const QStyleOption *opt,
 		const QRect &rect = bar->rect;
 		QRect leftRect = rect;
 		QRect rightRect = rect;
-		QColor textColor = bar->palette.text().color();
-		QColor highlightedTextColor = bar->palette.highlightedText().color();
+		const QColor textColor = bar->palette.text().color();
+		const QColor highlightedTextColor = bar->palette.highlightedText().color();
 
 		const bool vertical = !(bar->state & QStyle::State_Horizontal);
 		const bool inverted = bar->invertedAppearance;
@@ -2132,10 +2191,7 @@ BluecurveStyle::drawControl(ControlElement control, const QStyleOption *opt,
 			break;
 
 		p->save();
-		if (isScaled) {
-			p->scale(inverseScale, inverseScale);
-			p->translate(0.5, 0.5);
-		}
+	    const QRect r = scalePainter(p, opt->rect);
 
 		int x = r.x();
 		int y = r.y();
@@ -2282,9 +2338,10 @@ BluecurveStyle::subElementRect(SubElement element, const QStyleOption *opt,
 	}
 
 	case SE_ComboBoxFocusRect: {
-		const bool reverse = (opt->direction == Qt::RightToLeft);
-		r.adjust(reverse ? 3 : 0, 0, reverse ? 0 : -3, 0);		
-		break;		
+		if (const QStyleOptionComboBox *combobox = qstyleoption_cast<const QStyleOptionComboBox *>(opt))
+			r = proxy()->subControlRect(CC_ComboBox, combobox, SC_ComboBoxEditField, widget).adjusted(
+				-FOCUS_LINE_WIDTH, -FOCUS_LINE_WIDTH, FOCUS_LINE_WIDTH, FOCUS_LINE_WIDTH);
+		break;
 	}
 
 	case SE_ProgressBarLabel:
@@ -2305,11 +2362,7 @@ BluecurveStyle::subElementRect(SubElement element, const QStyleOption *opt,
 void
 BluecurveStyle::drawComplexControl(ComplexControl control, const QStyleOptionComplex *opt,
 								   QPainter *p, const QWidget *widget) const
-{
-	const qreal dpr = getDpr(p);
-	const qreal inverseScale = qreal(1) / dpr;
-	bool isScaled = qFuzzyCompare(dpr, qreal(1)) ? false : true;
-	
+{	
 	const BluecurveColorData *cdata = lookupData(opt->palette);
 	
 	switch (control) {
@@ -2320,71 +2373,99 @@ BluecurveStyle::drawComplexControl(ComplexControl control, const QStyleOptionCom
 		if (!combobox)
 			break;
 
-		QRect frame, arrow, field;
+		QRect frame, arrow;
 		frame = proxy()->subControlRect(CC_ComboBox, opt, SC_ComboBoxFrame, widget);
 		arrow = proxy()->subControlRect(CC_ComboBox, opt, SC_ComboBoxArrow, widget);
-		field = proxy()->subControlRect(CC_ComboBox, opt, SC_ComboBoxEditField, widget);
 
-		// Combobox frame (same as standard button)
-		if (combobox->subControls & SC_ComboBoxFrame) {
-			QStyleOptionButton button;
-			button.QStyleOption::operator=(*combobox);
-			button.rect = frame;
-			proxy()->drawPrimitive(PE_PanelButtonBevel, &button, p, widget);
-		}
+		// We make two entirely separate branches for editable/non-editable comboboxes.
+		// This is because the drawing behaviour is entirely different!
+		if (combobox->editable) {
+			// Text entry frame
+			if (combobox->subControls & SC_ComboBoxFrame) {
+				QStyleOptionFrame lineedit;
+				lineedit.QStyleOption::operator=(*combobox);
+				lineedit.rect = frame;
+				lineedit.lineWidth = combobox->frame ? proxy()->pixelMetric(PM_DefaultFrameWidth, combobox, widget) : 0;
+				proxy()->drawPrimitive(PE_PanelLineEdit, &lineedit, p, widget);
+			}
 
-		// Combobox arrow
-		if (combobox->subControls & SC_ComboBoxArrow) {
-			// Indicator arrow
-			QStyleOption arrowOpt(*combobox);
-			arrowOpt.state &= ~State_Selected;
-		    arrowOpt.rect = QRect(0,0,9,8);
-			arrowOpt.rect.moveCenter(arrow.center());
-			arrowOpt.rect.translate(0,-2);
-			drawPrimitive(PE_IndicatorArrowDown, &arrowOpt, p);
+			// Arrow
+			if (combobox->subControls & SC_ComboBoxArrow) {
+				// First we draw a button for the arrow!
+				QStyleOptionButton button;
+				button.QStyleOption::operator=(*combobox);
+				button.rect = arrow;
+				if (!(combobox->activeSubControls & SC_ComboBoxArrow))
+					button.state &= ~(State_Sunken | State_On | State_MouseOver);
+				proxy()->drawPrimitive(PE_PanelButtonBevel, &button, p, widget);
 
-			// Shadow underneath the arrow
-			p->fillRect(arrowOpt.rect.x() + 2,
-						arrowOpt.rect.bottom() + 1,
-						5, 2, cdata->btnShades[3]);
-		}
+				// Now draw the indicator arrow itself!
+				QStyleOption arrowOpt(button);
+				arrowOpt.state &= ~State_Selected;
+				arrowOpt.rect = arrow.adjusted(6,6,-6,-6);
+				proxy()->drawPrimitive(PE_IndicatorArrowDown, &arrowOpt, p);
+			}
 
-		// Separator
-		if ((combobox->subControls & SC_ComboBoxEditField) && (combobox->subControls & SC_ComboBoxArrow)) {
-		   bool reverse = (combobox->direction == Qt::RightToLeft);
-		   bool sunken = (combobox->state & (State_On | State_Sunken));
-		   QRect r = getScaledRect(combobox->rect, dpr);
+		} else {
+			// Combobox frame (same as standard button)
+			if (combobox->frame && (combobox->subControls & SC_ComboBoxFrame)) {
+				QStyleOptionButton button;
+				button.QStyleOption::operator=(*combobox);
+				button.rect = frame;
+				proxy()->drawPrimitive(PE_PanelButtonBevel, &button, p, widget);
+			}
 
-		   p->save();
-		   if (isScaled) {
-			   arrow = getScaledRect(arrow, dpr);
-			   p->scale(inverseScale, inverseScale);
-			   p->translate(0.5, 0.5);
-		   }
+			// Combobox arrow
+			if (combobox->subControls & SC_ComboBoxArrow) {
+				// Indicator arrow
+				QStyleOption arrowOpt(*combobox);
+				arrowOpt.state &= ~State_Selected;
+				arrowOpt.rect = QRect(0,0,9,8);
+				arrowOpt.rect.moveCenter(arrow.center());
+				arrowOpt.rect.translate(0,-2);
+				proxy()->drawPrimitive(PE_IndicatorArrowDown, &arrowOpt, p);
 
-		   if (reverse) {
-			   p->setPen(sunken ? Qt::white : cdata->btnShades[2]);
-			   p->drawLine(arrow.right() + 1, r.top() + 1 + (sunken ? 0 : 1), arrow.right() + 1, r.bottom() - 1);
-			   p->setPen(cdata->btnShades[3]);
-			   p->drawLine(arrow.right() + 2, r.top() + 1, arrow.right() + 2, r.bottom() - 1);
-		   } else {
-			   p->setPen(sunken ? cdata->btnShades[2] : Qt::white);
-			   p->drawLine(arrow.left() - 1, r.top() + 1, arrow.left() - 1, r.bottom() - 1 - (sunken ? 1 : 0));
-			   p->setPen(cdata->btnShades[3]);
-			   p->drawLine(arrow.left() - 2, r.top() + 1, arrow.left() - 2, r.bottom() - 1);
-		   }		   
-		   
-		   p->restore();
-		}
+				// Shadow underneath the arrow
+				p->fillRect(arrowOpt.rect.x() + 2,
+							arrowOpt.rect.bottom() + 1,
+							5, 2, cdata->btnShades[3]);
+			}
+
+			// Separator
+			if (combobox->frame &&
+				(combobox->subControls & SC_ComboBoxEditField) &&
+				(combobox->subControls & SC_ComboBoxArrow)) {
+				const bool reverse = (combobox->direction == Qt::RightToLeft);
+				const bool sunken = (combobox->state & (State_On | State_Sunken));
+
+				p->save();
+				const QRect r = scalePainter(p, QRect(arrow.left(), combobox->rect.top(),
+													  arrow.width(), combobox->rect.height()));
+
+				if (reverse) {
+					p->setPen(sunken ? Qt::white : cdata->btnShades[2]);
+					p->drawLine(r.right() + 1, r.top() + 1 + (sunken ? 0 : 1), r.right() + 1, r.bottom() - 1);
+					p->setPen(cdata->btnShades[3]);
+					p->drawLine(r.right() + 2, r.top() + 1, r.right() + 2, r.bottom() - 1);
+				} else {
+					p->setPen(sunken ? cdata->btnShades[2] : Qt::white);
+					p->drawLine(r.left() - 1, r.top() + 1, r.left() - 1, r.bottom() - 1 - (sunken ? 1 : 0));
+					p->setPen(cdata->btnShades[3]);
+					p->drawLine(r.left() - 2, r.top() + 1, r.left() - 2, r.bottom() - 1);
+				}
+
+				p->restore();
+			}
 		
-		// Focus rect
-		if ((combobox->subControls & SC_ComboBoxEditField) && (combobox->state & State_HasFocus) && !combobox->editable) {
-			QStyleOptionFocusRect focus;
-			focus.QStyleOption::operator=(*combobox);
-			focus.rect = subElementRect(SE_ComboBoxFocusRect, combobox, widget);
-			focus.state |= State_FocusAtBorder;
-			proxy()->drawPrimitive(PE_FrameFocusRect, &focus, p, widget);
-		}		
+			// Focus rect
+			if ((combobox->subControls & SC_ComboBoxEditField) && (combobox->state & State_HasFocus)) {
+				QStyleOptionFocusRect focus;
+				focus.QStyleOption::operator=(*combobox);
+				focus.rect = proxy()->subElementRect(SE_ComboBoxFocusRect, combobox, widget);
+				focus.state |= State_FocusAtBorder;
+				proxy()->drawPrimitive(PE_FrameFocusRect, &focus, p, widget);
+			}
+		}
 		
 		break;
 	}
@@ -2398,42 +2479,50 @@ BluecurveStyle::drawComplexControl(ComplexControl control, const QStyleOptionCom
 
 		// Draw spin box text area
 		if (spinbox->frame && (spinbox->subControls & SC_SpinBoxFrame)) {
-			QStyleOption frame(*spinbox);
-			frame.rect = proxy()->subControlRect(CC_SpinBox, spinbox, SC_SpinBoxFrame, widget);
-			proxy()->drawPrimitive(PE_PanelLineEdit, &frame, p, widget);
+			QStyleOptionFrame lineedit;
+			lineedit.QStyleOption::operator=(*spinbox);
+			lineedit.rect = proxy()->subControlRect(CC_SpinBox, spinbox, SC_SpinBoxFrame, widget);
+			lineedit.lineWidth = proxy()->pixelMetric(PM_DefaultFrameWidth, spinbox, widget);
+			proxy()->drawPrimitive(PE_PanelLineEdit, &lineedit, p, widget);
 		}
 
-		// Up button
-		if (spinbox->subControls & SC_SpinBoxUp) {
+		// Draw buttons now...
+		if (spinbox->buttonSymbols == QAbstractSpinBox::NoButtons)
+			break;
+		auto drawBtn = [this, p, spinbox, widget](SubControl sc) {
+			if (!(spinbox->subControls & sc) || ((sc != SC_SpinBoxUp) && (sc != SC_SpinBoxDown)))
+				return;
 			QStyleOption spinBtn(*spinbox);
-			spinBtn.rect = proxy()->subControlRect(CC_SpinBox, spinbox, SC_SpinBoxUp, widget);
+			spinBtn.rect = proxy()->subControlRect(CC_SpinBox, spinbox, sc, widget);
+			if (spinBtn.rect.isEmpty())
+				return;
 
-			// Configure state/palette/fill for the spin button
-			const QBrush *fill;
-			QPalette pal = spinbox->palette;
-			if (!(spinbox->stepEnabled & QAbstractSpinBox::StepUpEnabled)) { // If the spin button is disabled, apply disabled state/palette
-				pal.setCurrentColorGroup(QPalette::Disabled);
+			const bool enabled = (spinbox->state & State_Enabled) &&
+				(spinbox->stepEnabled & ((sc == SC_SpinBoxUp) ? QAbstractSpinBox::StepUpEnabled : QAbstractSpinBox::StepDownEnabled));
+			const bool active = (spinbox->activeSubControls & sc);
+			const bool sunken = enabled && active && (spinbox->state & State_Sunken);
+			const bool hovered = enabled && active && (spinbox->state & State_MouseOver);
+
+			// Configure the state/palette/fill for the button, using the same logic as a push button			
+			if (!enabled) {
+				spinBtn.palette.setCurrentColorGroup(QPalette::Disabled);
 				spinBtn.state &= ~State_Enabled;
 			}
-			spinBtn.palette = pal;			
-			if (spinbox->activeSubControls == SC_SpinBoxUp && (spinbox->state & State_Sunken)) { // Set sunken/raised states as needed
-				spinBtn.state |= State_On;
-				spinBtn.state |= State_Sunken;
-				fill = &opt->palette.mid();
+
+			const QBrush *fill = &spinBtn.palette.button();
+			if (sunken) {
+				spinBtn.state |= State_On | State_Sunken;
+				spinBtn.state &= ~State_Raised;
+				fill = &spinBtn.palette.mid();
 			} else {
 				spinBtn.state |= State_Raised;
-				spinBtn.state &= ~State_Sunken;
-				fill = &opt->palette.button();
-			}
-			if ((spinbox->state & State_MouseOver) && (spinbox->state & State_Enabled)) { // Check if the button is being hovered
-				QPoint mousePos = widget ? widget->mapFromGlobal(QCursor::pos()) : QPoint();
-				SubControl sc = QCommonStyle::hitTestComplexControl(CC_SpinBox, spinbox, mousePos, widget);
-				if (sc == SC_SpinBoxUp) {
+				spinBtn.state &= ~(State_On | State_Sunken);
+				if (hovered) {
 					spinBtn.state |= State_MouseOver;
-					fill = &opt->palette.midlight();
-				}
-				else
+					fill = &spinBtn.palette.midlight();
+				} else {
 					spinBtn.state &= ~State_MouseOver;
+				}
 			}
 
 			// Draw the button
@@ -2441,53 +2530,11 @@ BluecurveStyle::drawComplexControl(ComplexControl control, const QStyleOptionCom
 
 			// Draw the indicator
 			spinBtn.rect.adjust(1, 1, -1, -1);
-			PrimitiveElement pe = (spinbox->buttonSymbols == QAbstractSpinBox::PlusMinus ? PE_IndicatorSpinPlus
-								   : PE_IndicatorSpinUp);
+			PrimitiveElement pe = (spinbox->buttonSymbols == QAbstractSpinBox::PlusMinus ? (sc == SC_SpinBoxUp ? PE_IndicatorSpinPlus : PE_IndicatorSpinMinus)
+								   : (sc == SC_SpinBoxUp ? PE_IndicatorSpinUp : PE_IndicatorSpinDown));
 			proxy()->drawPrimitive(pe, &spinBtn, p, widget);
-		}
-
-		// Down button
-		if (spinbox->subControls & SC_SpinBoxDown) {
-			QStyleOption spinBtn(*spinbox);
-			spinBtn.rect = proxy()->subControlRect(CC_SpinBox, spinbox, SC_SpinBoxDown, widget);
-
-			// Configure state/palette/fill for the spin button
-			const QBrush *fill;
-			QPalette pal = spinbox->palette;
-			if (!(spinbox->stepEnabled & QAbstractSpinBox::StepDownEnabled)) { // If the spin button is disabled, apply disabled state/palette
-				pal.setCurrentColorGroup(QPalette::Disabled);
-				spinBtn.state &= ~State_Enabled;
-			}
-			spinBtn.palette = pal;			
-			if (spinbox->activeSubControls == SC_SpinBoxDown && (spinbox->state & State_Sunken)) { // Set sunken/raised states as needed
-				spinBtn.state |= State_On;
-				spinBtn.state |= State_Sunken;
-				fill = &opt->palette.mid();
-			} else {
-				spinBtn.state |= State_Raised;
-				spinBtn.state &= ~State_Sunken;
-				fill = &opt->palette.button();
-			}
-			if ((spinbox->state & State_MouseOver) && (spinbox->state & State_Enabled)) { // Check if the button is being hovered
-				QPoint mousePos = widget ? widget->mapFromGlobal(QCursor::pos()) : QPoint();
-				SubControl sc = QCommonStyle::hitTestComplexControl(CC_SpinBox, spinbox, mousePos, widget);
-				if (sc == SC_SpinBoxDown) {
-					spinBtn.state |= State_MouseOver;
-					fill = &opt->palette.midlight();
-				}
-				else
-					spinBtn.state &= ~State_MouseOver;
-			}
-
-			// Draw the button
-			drawLightBevel(p, &spinBtn, fill, true);
-
-			// Draw the indicator
-			spinBtn.rect.adjust(1, 1, -1, -1);
-			PrimitiveElement pe = (spinbox->buttonSymbols == QAbstractSpinBox::PlusMinus ? PE_IndicatorSpinMinus
-								   : PE_IndicatorSpinDown);
-			proxy()->drawPrimitive(pe, &spinBtn, p, widget);
-		}
+		};
+		drawBtn(SC_SpinBoxUp); drawBtn(SC_SpinBoxDown);		
 		
 		break;
 	}
@@ -2501,12 +2548,9 @@ BluecurveStyle::drawComplexControl(ComplexControl control, const QStyleOptionCom
 
 		// Groove
 		if (slider->subControls & SC_SliderGroove) {
-			QRect groove = getScaledRect(proxy()->subControlRect(CC_Slider, slider, SC_SliderGroove, widget), dpr);
 			p->save();
-			if (isScaled) {
-				p->scale(inverseScale, inverseScale);
-				p->translate(0.5, 0.5);
-			}
+			const QRect groove =
+			    scalePainter(p, proxy()->subControlRect(CC_Slider, slider, SC_SliderGroove, widget));
 
 			p->setPen(cdata->bgShades[5]);
 			p->setBrush(cdata->bgShades[3]);
@@ -2522,7 +2566,8 @@ BluecurveStyle::drawComplexControl(ComplexControl control, const QStyleOptionCom
 
 		// Handle
 		if (slider->subControls & SC_SliderHandle) {
-			QRect handle = getScaledRect(proxy()->subControlRect(CC_Slider, slider, SC_SliderHandle, widget), dpr);
+			p->save();
+			const QRect handle = scalePainter(p, proxy()->subControlRect(CC_Slider, slider, SC_SliderHandle, widget));
 			bool hovered = false;
 			if ((slider->state & State_MouseOver) && (slider->state & State_Enabled)) {
 				QPoint mousePos = widget ? widget->mapFromGlobal(QCursor::pos()) : QPoint();
@@ -2530,10 +2575,6 @@ BluecurveStyle::drawComplexControl(ComplexControl control, const QStyleOptionCom
 				if (sc == SC_SliderHandle)
 					hovered = true;
 			}
-
-			p->save();
-			if (isScaled)
-				p->scale(inverseScale, inverseScale);
 
 			// Background area (draw it underneath the white bevel border to ensure no gaps appear in QtQuick
 			p->fillRect(handle.adjusted(1,1,-1,-1),
@@ -2841,21 +2882,67 @@ BluecurveStyle::subControlRect(ComplexControl control, const QStyleOptionComplex
 	// COMBOBOX
 	// -------------------------------------------------------------------		
 	case CC_ComboBox: {
-		ret = QCommonStyle::subControlRect(control, opt, sc, widget);
-	    bool reverse = (opt->direction == Qt::RightToLeft);
-		switch (sc) {
-		case SC_ComboBoxArrow: {
-			ret.adjust(reverse ? 0 : -1, 0, reverse ? 1 : 0, 0);
+		const QStyleOptionComboBox *combobox = qstyleoption_cast<const QStyleOptionComboBox *>(opt);
+		if (!combobox)
+			break;
+
+		const QRect rect = combobox->rect;
+		if (sc == SC_ComboBoxListBoxPopup) {
+			// from qcommonstyle
+			ret = rect;
 			break;
 		}
-		case SC_ComboBoxEditField: {
-			ret.adjust(reverse ? 3 : 0, 0, reverse ? 0 : -3, 0);
-			break;
+		
+		const int fw = combobox->frame ? proxy()->pixelMetric(PM_ComboBoxFrameWidth, combobox, widget) : 0;		
+		const int arrowSize = qMax(15, combobox->fontMetrics.ascent() + combobox->fontMetrics.descent());
+		
+		if (combobox->editable) {
+			// For an editable combobox, we have a button next to the lineedit
+			const int bm = proxy()->pixelMetric(PM_ButtonMargin, combobox, widget); // margin of arrow button
+			const int bfw = proxy()->pixelMetric(PM_DefaultFrameWidth, combobox, widget); // Button frame width
+			const int arrowWidth = qMin(rect.width(), arrowSize + 2*bfw + bm); // width of SC_ComboBoxArrow (the arrow button!)
+			const int frameWidth = rect.width() - arrowWidth; // width of the entire frame... always >= 0 		
+
+			switch (sc) {
+			case SC_ComboBoxFrame:
+				ret.setRect(rect.x(), rect.y(), frameWidth, rect.height());
+				break;
+			case SC_ComboBoxArrow:
+				ret.setRect(rect.x() + frameWidth, rect.y(),
+							arrowWidth, rect.height());
+				break;
+			case SC_ComboBoxEditField: {
+				ret.setRect(rect.x() + fw, rect.y() + fw,
+							qMax(0, frameWidth - 2*fw),
+							qMax(0, rect.height() - 2*fw));				
+				break;
+			}
+			default:
+				break;
+			}
+		} else {
+			constexpr int padding = FOCUS_LINE_WIDTH + FOCUS_PADDING; // Area used by the focus rect
+			const int sepWidth = fw; // If the combobox has no frame, we don't draw the separator, because it'd look stupid!
+			const int arrowWidth = qMin(rect.width(), arrowSize + padding); // Arrow width
+			const int editWidth = qMax(0, rect.width() - arrowWidth - sepWidth - 2*(fw + padding));
+			
+			switch (sc) {
+			case SC_ComboBoxFrame:
+				ret = rect;
+				break;
+			case SC_ComboBoxArrow:
+				ret.setRect(rect.x() + qMax(0, rect.width() - fw - arrowWidth),
+							rect.y(), arrowWidth, rect.height());
+				break;
+			case SC_ComboBoxEditField:
+				ret.setRect(rect.x() + fw + padding, rect.y() + fw + padding,
+							editWidth, qMax(0, rect.height() - 2*(fw + padding)));
+				break;
+			default:
+				break;
+			}
 		}
-		default: {
-			break;
-		}
-		}
+		ret = visualRect(combobox->direction, rect, ret);
 		break;
 	}
 
@@ -2897,12 +2984,14 @@ BluecurveStyle::subControlRect(ComplexControl control, const QStyleOptionComplex
 		}
 		case SC_SpinBoxFrame: {
 			ret = spinbox->rect;
+			break;
 		}
 		default: {
 			break;
 		}
 		}
 		
+		ret = visualRect(spinbox->direction, spinbox->rect, ret);
 		break;
 	}
 
@@ -2947,7 +3036,12 @@ BluecurveStyle::pixelMetric(PixelMetric metric, const QStyleOption *opt,
 
 	switch (metric) {
 	// BUTTONS
-	// -------------------------------------------------------------------		
+	// -------------------------------------------------------------------
+	case PM_ButtonMargin:
+		// the 1 represents GTK 2's button inner border!
+		ret = 2*(FOCUS_LINE_WIDTH + FOCUS_PADDING + 1);
+		break;
+		
 	case PM_ButtonDefaultIndicator:
 		ret = 0;
 		break;
@@ -3343,161 +3437,4 @@ BluecurveStyle::tabLayout(const QStyleOptionTab *opt, const QWidget *widget,
 		tr = QStyle::visualRect(opt->direction, opt->rect, tr);
 
 	*textRect = tr;
-}
-
-/* Arrow drawing logic taken from Bluecurve GTK+ 2.0 engine
-   Copyright: Garrett LeSage, Alexander Larsson */
-
-void
-BluecurveStyle::calculate_arrow_geometry(PrimitiveElement pe,
-										 int &x,
-										 int &y,
-										 int &width,
-										 int &height)
-{
-	int w = width;
-	int h = height;
-
-	switch (pe) {
-    case PE_IndicatorArrowUp:
-    case PE_IndicatorArrowDown:
-		w += (w % 2) - 1;
-		h = (w / 2 + 1) + 1;
-
-		if (h > height)
-		{
-			h = height;
-			w = 2 * (h - 1) - 1;
-		}
-      
-		if (pe == PE_IndicatorArrowDown)
-		{
-			if (height % 2 == 1 || h % 2 == 0)
-				height += 1;
-		}
-		else
-		{
-			if (height % 2 == 0 || h % 2 == 0)
-				height -= 1;
-		}
-		break;
-
-    case PE_IndicatorArrowRight:
-    case PE_IndicatorArrowLeft:
-		h += (h % 2) - 1;
-		w = (h / 2 + 1) + 1; 
-      
-		if (w > width)
-		{
-			w = width;
-			h = 2 * (w - 1) - 1;
-		}
-      
-		if (pe == PE_IndicatorArrowRight)
-		{
-			if (width % 2 == 1 || w % 2 == 0)
-				width += 1;
-		}
-		else
-		{
-			if (width % 2 == 0 || w % 2 == 0)
-				width -= 1;
-		}
-		break;
-      
-    default:
-
-		break;
-    }
-
-	x += (width - w) / 2;
-	y += (height - h) / 2;
-	height = h;
-	width = w;
-}
-
-void
-BluecurveStyle::drawArrow(QPainter *p,
-						  PrimitiveElement pe,
-						  int x,
-						  int y,
-						  int width,
-						  int height)
-{
-	int i, j;
-	
-	switch (pe) {
-	case PE_IndicatorArrowDown: {
-		for (i = 0, j = -1; i < height; i++, j++)
-			arrow_draw_hline (p, x + j, x + width - j - 1, y + i, i == 0);
-		break;
-	}
-
-	case PE_IndicatorArrowUp: {
-		for (i = height - 1, j = -1; i >= 0; i--, j++)
-			arrow_draw_hline (p, x + j, x + width - j - 1, y + i, i == height - 1);
-		break;
-	}
-
-	case PE_IndicatorArrowLeft: {
-		for (i = width - 1, j = -1; i >= 0; i--, j++)
-			arrow_draw_vline (p, y + j, y + height - j - 1, x + i, i == width - 1);
-		break;
-	}
-
-	case PE_IndicatorArrowRight: {
-		for (i = 0, j = -1; i < width; i++, j++)
-			arrow_draw_vline (p, y + j, y + height - j - 1,  x + i, i == 0);
-		break;
-	}
-			
-	default: {
-		break;
-	}
-	}
-}
-
-void
-BluecurveStyle::arrow_draw_hline(QPainter *p,
-								 int x1,
-								 int x2,
-								 int y,
-								 bool last)
-{
-	if (x2 - x1 < 7 && !last)
-		p->drawLine(x1, y, x2, y);
-	else if (last) {
-		if (x2 - x1 <= 7) {
-			p->drawPoint(x1+1, y);
-			p->drawPoint(x2-1, y);
-		}
-		else {
-			p->drawPoint(x1+2, y);
-			p->drawPoint(x2-2, y);
-		}
-    }
-	else {
-		p->drawLine(x1, y, x1+2, y);
-		p->drawLine(x2-2, y, x2, y);
-    }
-		
-}
-
-void
-BluecurveStyle::arrow_draw_vline(QPainter *p,
-								 int y1,
-								 int y2,
-								 int x,
-								 bool last)
-{
-	if (y2 - y1 < 7 && !last)
-		p->drawLine(x, y1, x, y2);
-	else if (last) {
-		p->drawPoint(x, y1+2);
-		p->drawPoint(x, y2-2);
-    }
-	else {
-		p->drawLine(x, y1, x, y1+2);
-		p->drawLine(x, y2-2, x, y2);
-    }
 }

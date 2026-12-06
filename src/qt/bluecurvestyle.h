@@ -15,6 +15,9 @@ public:
 
 	void polish(QWidget *widget) override;
 
+	QPixmap generatedIconPixmap(QIcon::Mode iconMode,
+								const QPixmap &pixmap, const QStyleOption *opt) const override;
+
 	void drawItemText(QPainter *painter, const QRect &rect,
 					  int flags, const QPalette &pal, bool enabled,
 					  const QString &text, QPalette::ColorRole textRole = QPalette::NoRole) const override;
@@ -71,6 +74,13 @@ private:
 	BluecurveColorData *realizeData (const QPalette &palette) const;
 	const BluecurveColorData *lookupData (const QPalette &palette) const;
 
+	// Returns the QPixmap corresponding to a QIcon with the correct
+	// GTK 2 style icon effects applied. Handles calls for both Qt5
+	// and Qt6.
+	QPixmap iconPixmap(const QIcon &icon, const QSize &size,
+					   QIcon::State state, const QStyleOption *opt,
+					   const QPainter *p, const QWidget *widget) const;
+
 	// Draws a Bluecurve style text entry rectangle
 	void drawTextRect(QPainter *p, const QStyleOption *opt,
 					  const QBrush *fill = nullptr) const;
@@ -88,20 +98,9 @@ private:
 	void tabLayout(const QStyleOptionTab *opt, const QWidget *widget,
 				   QRect *textRect, QRect *iconRect) const; 
 
-	// Bluecurve GTK+ 2.0 engine arrow drawing functions
-	static void calculate_arrow_geometry(PrimitiveElement pe, int &x, int &y,
-								  int &width, int &height);
-
-	static void drawArrow(QPainter *p, PrimitiveElement pe, int x,
-				   int y, int width, int height);
-
-	static void arrow_draw_hline(QPainter *p, int x1, int x2,
-						  int y, bool last);
-
-	static void arrow_draw_vline(QPainter *p, int y1, int y2,
-								 int x, bool last);
-
 	QCache<long, BluecurveColorData> m_dataCache;
-	static const qreal shadeFactors[8];
+
+	// GTK 2 shade factors
+	static constexpr qreal shadeFactors[8] = {1.065, 0.963, 0.896, 0.85, 0.768, 0.665, 0.4, 0.205};
 	
 };
