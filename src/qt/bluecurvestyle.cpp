@@ -608,49 +608,76 @@ BluecurveStyle::generatedIconPixmap(QIcon::Mode iconMode, const QPixmap &pixmap,
 }
 
 void
-BluecurveStyle::drawLightBevel(QPainter *p, const QStyleOption *opt,
-							   const QBrush *fill, bool btnPal, bool dark) const
+BluecurveStyle::drawLightBevel(QPainter *p, const QRect &rect, const QPalette &palette,
+							   bool sunken, int lineWidth, const QBrush *fill,
+							   bool btnPal, bool dark) const
 {
+	if (rect.isEmpty() || lineWidth < 0)
+		return;
+	
 	// Set up QPainter and drawing rectangle for HiDPI scaling if necessary
 	p->save();
-	const QRect r = scalePainter(p, opt->rect);
-
-	// Draw a sunken frame if the appropriate flags are set, otherwise draw
-	// a raised frame by default
-	bool sunken = (opt->state & (State_On | State_Sunken));
+	const QRect r = scalePainter(p, rect);
 
 	// Color data for shades
-	const BluecurveColorData *cdata = lookupData(opt->palette);
+	const BluecurveColorData *cdata = lookupData(palette);
 
-	// Outside border
+	// Set outer border color
 	if (btnPal)
 		p->setPen(dark ? cdata->btnShades[6] : cdata->btnShades[5]);
 	else
 		p->setPen(dark ? cdata->bgShades[6] : cdata->bgShades[5]);
-    p->drawRect(r.adjusted(0, 0, -1, -1));
 
-	// Draw the bevel (NB: the white line always overlaps the grey)
-	const int x1 = r.x()+1; const int y1 = r.y()+1;
-	const int x2 = r.x() + r.width() - 2; const int y2 = r.y() + r.height() - 2;
-	if (sunken) {
-		p->setPen(btnPal ? cdata->btnShades[2] : cdata->bgShades[2]);
-		p->drawLine(x1,y1,x1,y2); // left
-		p->drawLine(x1,y1,x2,y1); // top
-		p->setPen(Qt::white);
-		p->drawLine(x1,y2,x2,y2); // bottom
-		p->drawLine(x2,y1,x2,y2); // right
-	} else {
-		p->setPen(btnPal ? cdata->btnShades[2] : cdata->bgShades[2]);
-		p->drawLine(x1,y2,x2,y2); // bottom
-		p->drawLine(x2,y1,x2,y2); // right
-		p->setPen(Qt::white);
-		p->drawLine(x1,y1,x1,y2); // left
-		p->drawLine(x1,y1,x2,y1); // top
-	}
+	if (lineWidth == 1) {
+		// special case for lineWidth == 1		
+		const int x1 = r.x(); const int y1 = r.y();
+		const int x2 = r.x() + r.width() - 1; const int y2 = r.y() + r.height() - 1;
+		if (sunken) {
+			p->drawLine(x1,y1,x1,y2); // left
+			p->drawLine(x1,y1,x2,y1); // top
+			p->setPen(Qt::white);
+			p->drawLine(x1,y2,x2,y2); // bottom
+			p->drawLine(x2,y1,x2,y2); // right
+		} else {
+			p->drawLine(x1,y2,x2,y2); // bottom
+			p->drawLine(x2,y1,x2,y2); // right
+			p->setPen(Qt::white);
+			p->drawLine(x1,y1,x1,y2); // left
+			p->drawLine(x1,y1,x2,y1); // top
+		}
+	} else if (lineWidth >= 2) {
+		// Outside border
+		p->drawRect(r.adjusted(0, 0, -1, -1));
+
+		const QColor shadow = btnPal ? cdata->btnShades[2] : cdata->bgShades[2];
+
+		// Draw the bevel (NB: the white line always overlaps the grey)
+		for (int i = 1; i < lineWidth; i++) {
+			const int x1 = r.x()+i; const int y1 = r.y()+i;
+			const int x2 = r.x() + r.width() - 1 - i; const int y2 = r.y() + r.height() - 1 - i;
+			if (x1 > x2 || y1 > y2)
+				break;
+			if (sunken) {
+				p->setPen(shadow);
+				p->drawLine(x1,y1,x1,y2); // left
+				p->drawLine(x1,y1,x2,y1); // top
+				p->setPen(Qt::white);
+				p->drawLine(x1,y2,x2,y2); // bottom
+				p->drawLine(x2,y1,x2,y2); // right
+			} else {
+				p->setPen(shadow);
+				p->drawLine(x1,y2,x2,y2); // bottom
+				p->drawLine(x2,y1,x2,y2); // right
+				p->setPen(Qt::white);
+				p->drawLine(x1,y1,x1,y2); // left
+				p->drawLine(x1,y1,x2,y1); // top
+			}
+		}
+	}   
 	
 	// Fill
 	if (fill)	
-		p->fillRect(r.adjusted(2, 2, -2, -2), *fill);
+		p->fillRect(r.adjusted(lineWidth, lineWidth, -lineWidth, -lineWidth), *fill);
 		
 	p->restore();
 }
@@ -750,7 +777,8 @@ BluecurveStyle::drawPrimitive(PrimitiveElement pe, const QStyleOption *opt,
 			fill = nullptr;
 
 		if (fill) // buttons with no fill should have no border
-			drawLightBevel(p, opt, fill, true, true);
+			drawLightBevel(p, opt->rect, opt->palette, opt->state & (State_On | State_Sunken),
+						   proxy()->pixelMetric(PM_DefaultFrameWidth, opt, widget), fill, true, true);
 
 		if (button && (button->features & QStyleOptionButton::DefaultButton)) {
 			// For default buttons, we draw a black border instead of the standard light bevel border
@@ -767,7 +795,8 @@ BluecurveStyle::drawPrimitive(PrimitiveElement pe, const QStyleOption *opt,
 		
 	case PE_FrameButtonBevel:
 	case PE_FrameButtonTool: {
-		drawLightBevel(p, opt, 0, true, true);
+		drawLightBevel(p, opt->rect, opt->palette, opt->state & (State_On | State_Sunken),
+					   proxy()->pixelMetric(PM_DefaultFrameWidth, opt, widget), nullptr, true, true);
 		break;
 	}
 		
@@ -945,51 +974,22 @@ BluecurveStyle::drawPrimitive(PrimitiveElement pe, const QStyleOption *opt,
 
 	// FRAMES
 	// -------------------------------------------------------------------
-	case PE_Frame: {
-		const QStyleOptionFrame *frame = qstyleoption_cast<const QStyleOptionFrame *>(opt);
-		if (!frame || frame->lineWidth >= 2)
-			// As a default, we just draw a regular light bevel
-			drawLightBevel(p, opt);
-		else if (frame->lineWidth == 1) {
-			// If the line width is 1, we draw a 1 line width frame...
-			// The frame never appears flat, to remain consistent with the light bevel
-			// If the linewidth is 0, then just don't draw anything!
-			const bool sunken = (frame->state & (State_On | State_Sunken));
-			
-			p->save();
-			const QRect r = scalePainter(p, frame->rect);				
-			const int x1 = r.x(); const int y1 = r.y();
-			const int x2 = r.x() + r.width() - 1; const int y2 = r.y() + r.height() - 1;
-			if (sunken) {
-				p->setPen(cdata->bgShades[5]);
-				p->drawLine(x1,y1,x1,y2); // left
-				p->drawLine(x1,y1,x2,y1); // top
-				p->setPen(Qt::white);
-				p->drawLine(x1,y2,x2,y2); // bottom
-				p->drawLine(x2,y1,x2,y2); // right
-			} else {
-				p->setPen(cdata->bgShades[5]);
-				p->drawLine(x1,y2,x2,y2); // bottom
-				p->drawLine(x2,y1,x2,y2); // right
-				p->setPen(Qt::white);
-				p->drawLine(x1,y1,x1,y2); // left
-				p->drawLine(x1,y1,x2,y1); // top
-			}
-
-			p->restore();
-		}
-		break;
-	}
-
+	case PE_Frame:
+	case PE_FrameMenu:
 	case PE_FrameWindow:
-	case PE_FrameDockWidget:
-	case PE_FrameMenu: {
-		drawLightBevel(p, opt);
+	case PE_FrameDockWidget: {
+		const QStyleOptionFrame *frame = qstyleoption_cast<const QStyleOptionFrame *>(opt);
+		const int lw = (frame && frame->lineWidth > 0) ? frame->lineWidth : // we always want >0 line width
+			proxy()->pixelMetric(PM_DefaultFrameWidth, opt, widget);
+		drawLightBevel(p, opt->rect, opt->palette, opt->state & State_Sunken, lw);
 		break;
 	}
-
+		
 	case PE_FrameTabWidget: {
-		drawLightBevel(p, opt, nullptr, false, true);
+		// For the tab frame, always use a line width of 2, to keep consistency with the tabs
+		// themselves
+		drawLightBevel(p, opt->rect, opt->palette, false, 2,
+					   nullptr, false, true);
 		break;
 	}
 
@@ -1262,10 +1262,12 @@ BluecurveStyle::drawControl(ControlElement control, const QStyleOption *opt,
 		break;
 	}
 
-	// HEADER SECTION
-	// -------------------------------------------------------------------		
+		// HEADER SECTION
+		// -------------------------------------------------------------------		
 	case CE_HeaderSection: {
-        drawLightBevel(p, opt, &opt->palette.button(), true); 		
+		drawLightBevel(p, opt->rect, opt->palette, opt->state & State_Sunken,
+					   proxy()->pixelMetric(PM_DefaultFrameWidth, opt, widget),
+					   &opt->palette.button(), true);
 		break;
 	}
 
@@ -1420,10 +1422,9 @@ BluecurveStyle::drawControl(ControlElement control, const QStyleOption *opt,
 	}
 
 	case CE_ScrollBarSlider: {		
-		// Highlight on mouse over
-		QStyleOption bevel(*opt);
-	    bevel.state = (opt->state & ~State_Sunken) | State_Raised;
-	    drawLightBevel(p, &bevel, (opt->state & State_MouseOver) ? &opt->palette.midlight() : &opt->palette.button(), true, true);
+		// Slider background
+		drawLightBevel(p, opt->rect, opt->palette, false, proxy()->pixelMetric(PM_DefaultFrameWidth, opt, widget),
+					   (opt->state & State_MouseOver) ? &opt->palette.midlight() : &opt->palette.button(), true, true);
 
 		if (opt->state & State_Horizontal && opt->rect.width() < 31)
 			break;
@@ -1968,10 +1969,10 @@ BluecurveStyle::drawControl(ControlElement control, const QStyleOption *opt,
 		// If the menu item does not have an icon and is checkable, draw a standard checkmark
 		if (!menuitem->icon.isNull()) {
 			if (checked) { // Draw the sunken background
-				QStyleOption checkFrame(*menuitem);
-				checkFrame.rect = cr;
-				checkFrame.state |= State_Sunken;
-				drawLightBevel(p, &checkFrame, active ? &menuitem->palette.midlight() : &menuitem->palette.mid(), true, true);
+				drawLightBevel(p, cr, menuitem->palette, true,
+							   proxy()->pixelMetric(PM_DefaultFrameWidth, opt, widget),
+							   active ? &menuitem->palette.midlight() : &menuitem->palette.mid(),
+							   true, true);
 			}
 
 			const QIcon::State state = checked ? QIcon::On : QIcon::Off;
@@ -2466,19 +2467,21 @@ BluecurveStyle::drawComplexControl(ComplexControl control, const QStyleOptionCom
 		if (!spinbox)
 			break;
 
+		const int fw = proxy()->pixelMetric(PM_DefaultFrameWidth, spinbox, widget);
+
 		// Draw spin box text area
 		if (spinbox->frame && (spinbox->subControls & SC_SpinBoxFrame)) {
 			QStyleOptionFrame lineedit;
 			lineedit.QStyleOption::operator=(*spinbox);
 			lineedit.rect = proxy()->subControlRect(CC_SpinBox, spinbox, SC_SpinBoxFrame, widget);
-			lineedit.lineWidth = spinbox->frame ? proxy()->pixelMetric(PM_DefaultFrameWidth, spinbox, widget) : 0;
+			lineedit.lineWidth = spinbox->frame ? fw : 0;
 			proxy()->drawPrimitive(PE_PanelLineEdit, &lineedit, p, widget);
 		}
 
 		// Draw buttons now...
 		if (spinbox->buttonSymbols == QAbstractSpinBox::NoButtons)
 			break;
-		auto drawBtn = [this, p, spinbox, widget](SubControl sc) {
+		auto drawBtn = [this, p, spinbox, widget, fw](SubControl sc) {
 			if (!(spinbox->subControls & sc) || ((sc != SC_SpinBoxUp) && (sc != SC_SpinBoxDown)))
 				return;
 			QStyleOption spinBtn(*spinbox);
@@ -2515,7 +2518,8 @@ BluecurveStyle::drawComplexControl(ComplexControl control, const QStyleOptionCom
 			}
 
 			// Draw the button
-			drawLightBevel(p, &spinBtn, fill, true);
+			drawLightBevel(p, spinBtn.rect, spinBtn.palette, sunken,
+						   fw, fill, true);			
 
 			// Draw the indicator
 			spinBtn.rect.adjust(1, 1, -1, -1);
@@ -2713,7 +2717,7 @@ BluecurveStyle::drawComplexControl(ComplexControl control, const QStyleOptionCom
 			// If there is no menu button, but a submenu is present, we draw an indicator arrow
 			// directly on the main tool button
 			if (toolbutton->features & QStyleOptionToolButton::HasMenu && !hasMenuButton) {
-				int mbi = proxy()->pixelMetric(PM_MenuButtonIndicator, toolbutton, widget) - 5;
+				const int mbi = qMax(1, proxy()->pixelMetric(PM_MenuButtonIndicator, toolbutton, widget) - 5);
 				QStyleOption arrow = button;
 				arrow.rect = QRect(button.rect.right() + 1 - fw - mbi, button.rect.bottom() + 1 - fw - mbi, mbi, mbi);
 				arrow.rect = visualRect(toolbutton->direction, button.rect, arrow.rect);
@@ -2736,15 +2740,15 @@ BluecurveStyle::drawComplexControl(ComplexControl control, const QStyleOptionCom
 			if ((button.state & State_AutoRaise) && (!(button.state & State_MouseOver) || !enabled))
 				button.state &= ~State_Raised;
 
-
 			// Draw the button
 			if (button.state & (State_Sunken | State_Raised))
 				proxy()->drawPrimitive(PE_IndicatorButtonDropDown, &button, p, widget);
 
 			// Draw the indicator arrow
 			const int bm = proxy()->pixelMetric(PM_ButtonMargin, toolbutton, widget);
+			const int margin = (bm/2) + fw + 2;
 			QStyleOption arrow = button;
-			arrow.rect.adjust(fw + bm - 1, fw + bm - 1, -fw - bm + 1, -fw - bm + 1);
+			arrow.rect.adjust(margin, margin, -margin, -margin);
 			proxy()->drawPrimitive(PE_IndicatorArrowDown, &arrow, p, widget);
 		}
 		break;
@@ -3116,11 +3120,15 @@ BluecurveStyle::pixelMetric(PixelMetric metric, const QStyleOption *opt,
 		break;
 
 	case PM_MenuPanelWidth:
-		ret = 3;
+		ret = 2;
+		break;
+
+	case PM_MenuHMargin:
+		ret = 1;
 		break;
 		
 	case PM_MenuVMargin:
-		ret = 1;
+		ret = 2;
 		break;
 
 	case PM_SubMenuOverlap:

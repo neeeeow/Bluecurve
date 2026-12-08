@@ -81,9 +81,11 @@ private:
 					   QIcon::State state, const QStyleOption *opt,
 					   const QPainter *p, const QWidget *widget) const;
 
-	// Draws a raised/sunken Bluecurve style bevel rectangle
-	void drawLightBevel(QPainter *p, const QStyleOption *opt, const QBrush *fill = nullptr,
-						bool btnPal = false, bool dark = false) const;	
+	// Draws a raised/sunken Bluecurve style bevel rectangle. Syntax and behaviour follows
+	// qdrawutil's qDrawShadePanel
+	void drawLightBevel(QPainter *p, const QRect &rect, const QPalette &palette,
+						bool sunken = false, int lineWidth = 2, const QBrush *fill = nullptr,
+						bool btnPal = false, bool dark = false) const;
 
 	// Draws a Bluecurve style gradient rectangle
 	void drawGradientBox(QPainter *p, const QStyleOption *opt,
