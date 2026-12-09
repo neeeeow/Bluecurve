@@ -87,14 +87,10 @@ private:
 						bool sunken = false, int lineWidth = 2, const QBrush *fill = nullptr,
 						bool btnPal = false, bool dark = false) const;
 
-	// Draws a Bluecurve style gradient rectangle
-	void drawGradientBox(QPainter *p, const QStyleOption *opt,
-						 const BluecurveColorData *cdata,
-						 qreal shade1, qreal shade2) const;
-
-	// Adjusts tab rectangle (taken from qwindowsstyle.cpp)
-	void tabLayout(const QStyleOptionTab *opt, const QWidget *widget,
-				   QRect *textRect, QRect *iconRect) const; 
+	// Draws a Bluecurve style gradient rectangle. The horizontal parameter
+	// controls whether or not to draw the gradient horizontally.
+	void drawGradientBox(QPainter *p, const QRect &rect, const QPalette &palette,
+						 qreal shade1, qreal shade2, bool horizontal = false) const;
 
 	QCache<long, BluecurveColorData> m_dataCache;
 
