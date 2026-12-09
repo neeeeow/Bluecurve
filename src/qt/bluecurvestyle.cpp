@@ -539,6 +539,25 @@ BluecurveStyle::polish(QWidget *widget)
 	QCommonStyle::polish(widget);
 }
 
+void
+BluecurveStyle::unpolish(QWidget *widget)
+{
+	if (widget->inherits("QAbstractButton") ||
+		widget->inherits("QComboBox") ||
+		widget->inherits("QSplitterHandle") ||
+		widget->inherits("QSpinBox") ||
+		widget->inherits("QDateTimeEdit"))
+		widget->setAttribute(Qt::WA_Hover, false);
+
+	if (widget->inherits("QScrollBar") ||
+		widget->inherits("QAbstractSlider")) {
+		widget->setMouseTracking(false);
+		widget->setAttribute(Qt::WA_Hover, false);
+	}
+	
+	QCommonStyle::unpolish(widget);
+}
+
 BluecurveStyle::BluecurveColorData *
 BluecurveStyle::realizeData (const QPalette &palette) const
 {
