@@ -1066,6 +1066,7 @@ spinner {
 	background: none;
 	background-color: transparent;
 	opacity: 0;
+	-gtk-icon-source: -gtk-icontheme("process-working-symbolic");
 }
 
 spinner:checked {
@@ -1073,11 +1074,7 @@ spinner:checked {
 	animation: spin 1s steps(12, end) infinite;
 }
 
-spinner:active:disabled {
-	opacity: 0.5;
-}
-
-spinner:disabled {
+spinner:checked:disabled {
 	opacity: 0.5;
 }
 
