@@ -20,8 +20,8 @@ Red Hat Bluecurve theme ported over to GTK 3/4. Designed for the MATE, Xfce and 
 ## Contents
 - GTK 3/4 theme, with support for dynamic color theming.
 - GTK 2 engine and theme.
-- Original Bluecurve Metacity themes, updated to resolve issues arising from using old metacity themes on newer versions of MATE.
-- Original Bluecurve XFWM4 theme, updated to support additional color schemes.
+- Original Bluecurve Metacity themes, updated to support newer versions of MATE.
+- Original Bluecurve XFWM4 theme, with additional color schemes.
 - Bluecurve icons in scalable SVG format, built from the original Adobe Illustrator source.
 - Bluecurve cursors.
 - Luxi font family (fonts used originally in Red Hat 8-9 and early versions of Fedora and RHEL).
@@ -75,10 +75,13 @@ See [neeeeow/Bluecurve-KDE](https://github.com/neeeeow/Bluecurve-KDE).
 
 ## Hints
 ### Use Red Hat icon in MATE menu bar
-Simply execute the following command:
+Execute the following command:
 ```bash
 gsettings set org.mate.panel.menubar icon-name 'redhat-icon-panel-menu'
 ```
 
 ## Contributing
 Contributors are more than welcome! If you would like to contribute, first read the [contributing guidelines](https://github.com/neeeeow/Bluecurve/blob/master/CONTRIBUTING.md).
+
+## Donate
+Donations can be made through the [GitHub Sponsors](https://github.com/sponsors/neeeeow) page, and are greatly appreciated!
