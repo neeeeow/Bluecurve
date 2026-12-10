@@ -1,3 +1,6 @@
+# Prerequisites
+*.d
+
 # Compiled Object files
 *.slo
 *.lo
@@ -8,13 +11,21 @@
 *.gch
 *.pch
 
+# Linker files
+*.ilk
+
+# Debugger Files
+*.pdb
+
 # Compiled Dynamic libraries
 *.so
 *.dylib
 *.dll
+*.so.*
 
 # Fortran module files
 *.mod
+*.smod
 
 # Compiled Static libraries
 *.lai
@@ -27,16 +38,31 @@
 *.out
 *.app
 
-# Stuff from Makefile
+# Build directories
+build/
+Build/
+build-*/
 
-# ctags
-tags
+# CMake generated files
+CMakeFiles/
+CMakeCache.txt
+cmake_install.cmake
+Makefile
+install_manifest.txt
+compile_commands.json
 
-# Vim swapfile
-.*.swp
+# Temporary files
+*.tmp
+*.log
+*.bak
+*.swp
 
-# Python compiled libraries
-*.pyc
+# vcpkg
+vcpkg_installed/
 
-# Build directory
-build
+# debug information files
+*.dwo
+
+# test output & cache
+Testing/
+.cache/
