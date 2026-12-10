@@ -1153,7 +1153,7 @@ button.link:visited label {
 }
 
 button.flat.link:disabled label {
-	color: @insensitive_fg_color
+	color: @insensitive_fg_color;
 }
 
 toolbar .image-button {
