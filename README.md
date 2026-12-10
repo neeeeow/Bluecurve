@@ -22,7 +22,7 @@ Red Hat Bluecurve theme ported over to GTK 3/4. Designed for the MATE, Xfce and 
 - GTK 2 engine and theme.
 - Original Bluecurve Metacity themes, updated to resolve issues arising from using old metacity themes on newer versions of MATE.
 - Original Bluecurve XFWM4 theme, updated to support additional color schemes.
-- Bluecurve icons in scalable SVG format, taken from the original Adobe Illustrator source.
+- Bluecurve icons in scalable SVG format, built from the original Adobe Illustrator source.
 - Bluecurve cursors.
 - Luxi font family (fonts used originally in Red Hat 8-9 and early versions of Fedora and RHEL).
 - Wallpapers that shipped with Red Hat 8-9 and early versions of Fedora, some of which were updated to widescreen by myself.
@@ -32,7 +32,7 @@ Red Hat Bluecurve theme ported over to GTK 3/4. Designed for the MATE, Xfce and 
 ### Requirements
 - GTK 2/3 development libraries.
 - CMake.
-- Python 3.
+- Python 3 (with `cairo`, `numpy`, and `PIL`).
 
 ### 1. Download the theme
 Either [download the latest release](https://github.com/neeeeow/Bluecurve/releases) or clone the git repository:
