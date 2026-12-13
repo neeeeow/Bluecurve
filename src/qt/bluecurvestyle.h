@@ -5,6 +5,7 @@
 #include <QCache>
 #include <QPainter>
 #include <QBitmap>
+#include <QPair>
 
 class BluecurveStyle : public QCommonStyle
 {
@@ -52,9 +53,6 @@ public:
 private:
 	// Contains computed shade colors and radio/check pixmaps
 	struct BluecurveColorData {
-		QRgb buttonColor;
-		QRgb spotColor;
-
 		QColor btnShades[8]; // Shades computed using button color
 		QColor bgShades[8]; // Shades computed using window color
 		QColor spots[3];
@@ -65,11 +63,6 @@ private:
 		QPixmap checkPix[6];
       
 		QPixmap checkMark[2];
-	  
-		bool isGroup (const QPalette &palette) {
-			return palette.button().color().rgb() == buttonColor
-				&& palette.highlight().color().rgb() == spotColor;
-		}
 	};
 
 	BluecurveColorData *realizeData (const QPalette &palette) const;
@@ -93,7 +86,8 @@ private:
 	void drawGradientBox(QPainter *p, const QRect &rect, const QPalette &palette,
 						 qreal shade1, qreal shade2, bool horizontal = false) const;
 
-	QCache<long, BluecurveColorData> m_dataCache;
+	// Cache which holds the color data
+	mutable QCache<QPair<quint64, int>, BluecurveColorData> m_dataCache;
 
 	// GTK 2 shade factors
 	static constexpr qreal shadeFactors[8] = {1.065, 0.963, 0.896, 0.85, 0.768, 0.665, 0.4, 0.205};
