@@ -3,7 +3,7 @@
 </p>
 
 # Bluecurve GTK 3/4
-Red Hat Bluecurve theme ported over to GTK 3/4. Designed for the MATE, Xfce and KDE desktop environments.
+Red Hat Bluecurve theme ported over to GTK 3/4. Designed for the MATE, Xfce and [Klassik](https://github.com/neeeeow/Klassik) desktop environments.
 
 ### Screenshot
 ![Desktop screenshot](screenshots/desktop.png)
