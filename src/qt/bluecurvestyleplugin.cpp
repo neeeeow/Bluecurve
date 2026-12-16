@@ -1,6 +1,6 @@
 /*
   Qt 5/6 plugin interface for Bluecurve style.
-  Copyright (c) 2025-2026 neeeeow (https://github.com/neeeeow/Bluecurve-Qt).
+  Copyright (c) 2025-2027 neeeeow (https://github.com/neeeeow/Bluecurve-Qt).
   
   This program is free software: you can redistribute it and/or modify
   it under the terms of the GNU General Public License as published by

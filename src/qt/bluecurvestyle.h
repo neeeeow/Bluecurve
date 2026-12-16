@@ -14,6 +14,8 @@ class BluecurveStyle : public QCommonStyle
 public:
 	BluecurveStyle() = default;
 
+	using QCommonStyle::polish;
+	using QCommonStyle::unpolish;
 	void polish(QWidget *widget) override;
 	void unpolish(QWidget *widget) override;
 
