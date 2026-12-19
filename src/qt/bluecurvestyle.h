@@ -1,11 +1,10 @@
 #pragma once
 
 #include <QCommonStyle>
-#include <QStyleOptionTab>
 #include <QCache>
 #include <QPainter>
-#include <QBitmap>
 #include <QPair>
+#include <QSharedPointer>
 
 class BluecurveStyle : public QCommonStyle
 {
@@ -15,9 +14,7 @@ public:
 	BluecurveStyle() = default;
 
 	using QCommonStyle::polish;
-	using QCommonStyle::unpolish;
 	void polish(QWidget *widget) override;
-	void unpolish(QWidget *widget) override;
 
 	QPixmap generatedIconPixmap(QIcon::Mode iconMode,
 								const QPixmap &pixmap, const QStyleOption *opt) const override;
@@ -53,14 +50,19 @@ public:
 				  QStyleHintReturn *hret = nullptr) const override;
 
 private:
+	// Gradient style for drawGradientBox
+	enum class GradientStyle {
+		MenuItem,
+		ProgressBar
+	};
+	
 	// Contains computed shade colors and radio/check pixmaps
 	struct BluecurveColorData {
 		QColor btnShades[8]; // Shades computed using button color
 		QColor bgShades[8]; // Shades computed using window color
 		QColor spots[3];
 
-		QPixmap radioPix[8];
-		QBitmap radioMask;
+		QPixmap radioPix[6];
 
 		QPixmap checkPix[6];
       
@@ -68,13 +70,13 @@ private:
 	};
 
 	BluecurveColorData *realizeData (const QPalette &palette) const;
-	const BluecurveColorData *lookupData (const QPalette &palette) const;
+	QSharedPointer<const BluecurveColorData> lookupData (const QPalette &palette) const;
 
 	// Returns the QPixmap corresponding to a QIcon with the correct
 	// GTK 2 style icon effects applied. Handles calls for both Qt5
 	// and Qt6.
 	QPixmap iconPixmap(const QIcon &icon, const QSize &size,
-					   QIcon::State state, const QStyleOption *opt,
+					   QIcon::Mode mode, QIcon::State state, const QStyleOption *opt,
 					   const QPainter *p, const QWidget *widget) const;
 
 	// Draws a raised/sunken Bluecurve style bevel rectangle. Syntax and behaviour follows
@@ -83,15 +85,14 @@ private:
 						bool sunken = false, int lineWidth = 2, const QBrush *fill = nullptr,
 						bool btnPal = false, bool dark = false) const;
 
-	// Draws a Bluecurve style gradient rectangle. The horizontal parameter
-	// controls whether or not to draw the gradient horizontally.
+	// Draws a Bluecurve style gradient rectangle, either for a menu item or progress bar.
+	// The horizontal parameter controls whether or not to draw the gradient horizontally.
 	void drawGradientBox(QPainter *p, const QRect &rect, const QPalette &palette,
-						 qreal shade1, qreal shade2, bool horizontal = false) const;
+						 GradientStyle style = GradientStyle::MenuItem, bool horizontal = false) const;
 
 	// Cache which holds the color data
-	mutable QCache<QPair<quint64, int>, BluecurveColorData> m_dataCache;
+	mutable QCache<QPair<quint64, int>, QSharedPointer<const BluecurveColorData>> m_dataCache;
 
 	// GTK 2 shade factors
-	static constexpr qreal shadeFactors[8] = {1.065, 0.963, 0.896, 0.85, 0.768, 0.665, 0.4, 0.205};
-	
+	static constexpr qreal shadeFactors[8] = {1.065, 0.963, 0.896, 0.85, 0.768, 0.665, 0.4, 0.205};	
 };
