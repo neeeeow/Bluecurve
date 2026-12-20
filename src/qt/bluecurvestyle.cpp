@@ -50,7 +50,7 @@
 // GTK 2 menu consts
 #define MENU_XTHICKNESS 3
 #define MENU_YTHICKNESS 4
-#define MENU_HMARGIN 4
+#define MENU_HMARGIN 3
 #define MENU_MIN_CHECK_COL 22
 #define MENU_ACCEL_SPACING 16 // add a little bit of extra spacing
 #define MENU_ARROW_WIDTH 8
@@ -3737,7 +3737,8 @@ BluecurveStyle::sizeFromContents(ContentsType contents,
 			w += MENU_ARROW_WIDTH; // Add space reserved for submenu arrow
 			if (menuitem->text.contains(u'\t'))
 				w += MENU_ACCEL_SPACING; // Area to separate tab/accelerator text
-		}
+		} else
+			w += 2; // technically not done in GTK 2, but Qt's menubar items are unusually skinny...
 		
 		size = QSize(w,h);	
 		break;
