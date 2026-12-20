@@ -972,9 +972,9 @@ BluecurveStyle::drawPrimitive(PrimitiveElement pe, const QStyleOption *opt,
 	}
 	
 	case PE_FrameTabWidget: {
-		// For the tab frame, always use a line width of 2, to keep consistency with the tabs
+		// For the tab frame, always use the tab bar overlap, to keep consistency with the tabs
 		// themselves
-		drawLightBevel(p, opt->rect, opt->palette, false, 2,
+		drawLightBevel(p, opt->rect, opt->palette, false, proxy()->pixelMetric(PM_TabBarBaseOverlap, opt, widget),
 					   nullptr, false, true);
 		break;
 	}
@@ -3522,6 +3522,10 @@ BluecurveStyle::pixelMetric(PixelMetric metric, const QStyleOption *opt,
 
 	case PM_TabBarBaseHeight:
 		ret = 0;
+		break;
+
+	case PM_TabBarBaseOverlap:
+		ret = 2;
 		break;
 
 	case PM_TabBarTabShiftVertical:
