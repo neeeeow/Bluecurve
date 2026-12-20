@@ -2361,7 +2361,7 @@ BluecurveStyle::drawControl(ControlElement control, const QStyleOption *opt,
 
 	case CE_ProgressBarContents: {
 		const QStyleOptionProgressBar *bar = qstyleoption_cast<const QStyleOptionProgressBar *>(opt);
-		if (!bar)
+		if (!bar || bar->rect.isEmpty())
 			break;
 
 #if QT_CONFIG(animation)		
@@ -2379,8 +2379,6 @@ BluecurveStyle::drawControl(ControlElement control, const QStyleOption *opt,
 		// progress bar dimensions
 		int x,y,w,h;
 		bar->rect.getRect(&x,&y,&w,&h);
-		if (w <= 0 || h <= 0)
-			break;
 
 		// Compute the area over which to draw the bar
 		QRect progressBar;
@@ -2403,8 +2401,7 @@ BluecurveStyle::drawControl(ControlElement control, const QStyleOption *opt,
 				progressBar = visualRect( bar->direction, bar->rect,
 										  QRect(x + start, y, length, h) );
 			else
-				progressBar.setRect(x, y + start, w, length);
-				
+				progressBar.setRect(x, y + start, w, length);				
 		} else {
 #if QT_CONFIG(animation)
 			d->stopAnimation(opt->styleObject);
