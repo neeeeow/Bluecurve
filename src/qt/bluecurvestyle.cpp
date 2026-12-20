@@ -50,9 +50,11 @@
 // GTK 2 menu consts
 #define MENU_XTHICKNESS 3
 #define MENU_YTHICKNESS 4
-#define MENU_HMARGIN 3
+#define MENU_HPADDING 4 // technically, GTK 2 used 3 here, but Qt's menu items tend to be a bit skinny...
 #define MENU_MIN_CHECK_COL 22
+#define MENU_TOGGLE_SPACING 5
 #define MENU_ACCEL_SPACING 16 // add a little bit of extra spacing
+#define MENU_ARROW_SPACING 10
 #define MENU_ARROW_WIDTH 8
 #define MENU_ARROW_HEIGHT 9
 
@@ -2172,6 +2174,7 @@ BluecurveStyle::drawControl(ControlElement control, const QStyleOption *opt,
 			? menuitem->checked : false;
 		const bool active = menuitem->state & State_Selected;
 		const bool reverse = menuitem->direction == Qt::RightToLeft;
+		const bool subMenu = menuitem->menuItemType == QStyleOptionMenuItem::SubMenu;
 
 		// Menu background
 		if (enabled && active)
@@ -2182,13 +2185,12 @@ BluecurveStyle::drawControl(ControlElement control, const QStyleOption *opt,
 		// compute rects
 		int x,y,w,h;
 		menuitem->rect.getRect(&x,&y,&w,&h);
-		// NB: the space for the check mark and arrow indicator are *always* reserved
 		const int crPadding = qBound(0, menuitem->rect.height() / 2, proxy()->pixelMetric(PM_DefaultFrameWidth, opt, widget)); // Vertical padding for check mark
 		QRect cr(x + MENU_XTHICKNESS, y+crPadding, checkcol, h - crPadding*2); // Check mark rect
 		QRect sr(x + w - MENU_XTHICKNESS - MENU_ARROW_WIDTH, y + (h - MENU_ARROW_HEIGHT)/2, MENU_ARROW_WIDTH, MENU_ARROW_HEIGHT); // arrow indicator rect		
-		QRect tr(sr.left() - MENU_HMARGIN - tab, y, tab, h); // tab/accelerator rect
-		QRect ir(cr.right() + MENU_HMARGIN + 1, y, tr.left() - cr.right() -
-				 MENU_HMARGIN - (menuitem->text.contains(u'\t') ? MENU_ACCEL_SPACING : 0) - 1, h); // main text rect
+		QRect tr((subMenu ? (sr.left() - MENU_ARROW_SPACING) : (x + w - MENU_XTHICKNESS - MENU_HPADDING)) - tab, y, tab, h); // tab/accelerator rect
+		QRect ir(cr.right() + MENU_TOGGLE_SPACING + 1, y, tr.left() - cr.right() -
+				 MENU_TOGGLE_SPACING - (menuitem->text.contains(u'\t') ? MENU_ACCEL_SPACING : 0) - 1, h); // main text rect
 		if ( reverse ) {
 			cr = visualRect( menuitem->direction, menuitem->rect, cr );
 			sr = visualRect( menuitem->direction, menuitem->rect, sr );
@@ -2245,7 +2247,7 @@ BluecurveStyle::drawControl(ControlElement control, const QStyleOption *opt,
 			p->restore();
 		}
 
-		if (menuitem->menuItemType == QStyleOptionMenuItem::SubMenu) {
+		if (subMenu) {
 			QStyleOption arrow(*menuitem);
 			arrow.rect = sr;
 			proxy()->drawPrimitive((reverse ? PE_IndicatorArrowLeft : PE_IndicatorArrowRight), &arrow, p, widget);
@@ -3732,14 +3734,19 @@ BluecurveStyle::sizeFromContents(ContentsType contents,
 				menuitem->icon.actualSize(QSize(iconExtent, iconExtent)).height()) + 2*MENU_YTHICKNESS;
 							
 		// Set menuitem width
-		int w = size.width() + 2*(MENU_XTHICKNESS + MENU_HMARGIN);
+		int w = size.width() + 2*MENU_XTHICKNESS;
 		if (contents == CT_MenuItem) {
-			w += qMax<int>(menuitem->maxIconWidth, MENU_MIN_CHECK_COL); // Area reserved for icon/checkmark
-			w += MENU_ARROW_WIDTH; // Add space reserved for submenu arrow
+			w += qMax<int>(menuitem->maxIconWidth, MENU_MIN_CHECK_COL) + MENU_TOGGLE_SPACING; // Area reserved for icon/checkmark
+			if (menuitem->menuItemType == QStyleOptionMenuItem::SubMenu)
+				w += MENU_ARROW_SPACING + MENU_ARROW_WIDTH; // Space reserved for submenu arrow + spacing
+			else
+				w += MENU_HPADDING; // Right padding for non-submenu items
+
 			if (menuitem->text.contains(u'\t'))
 				w += MENU_ACCEL_SPACING; // Area to separate tab/accelerator text
 		} else
-			w += 2; // technically not done in GTK 2, but Qt's menubar items are unusually skinny...
+			// menubar items
+			w += 2*MENU_HPADDING;
 		
 		size = QSize(w,h);	
 		break;
