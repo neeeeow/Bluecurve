@@ -1033,8 +1033,6 @@ BluecurveStyle::drawPrimitive(PrimitiveElement pe, const QStyleOption *opt,
 			p->drawLine(r.right() - 1, r.top(), r.right() - 1, r.bottom());
 			break;		   
 		}
-		default:
-			break;
 		}
 
 		p->restore();
