@@ -2188,7 +2188,7 @@ BluecurveStyle::drawControl(ControlElement control, const QStyleOption *opt,
 		int x,y,w,h;
 		menuitem->rect.getRect(&x,&y,&w,&h);
 		// NB: the space for the check mark and arrow indicator are *always* reserved
-		const int crPadding = qBound(0, menuitem->rect.height() / 2, 2); // Vertical padding for check mark
+		const int crPadding = qBound(0, menuitem->rect.height() / 2, proxy()->pixelMetric(PM_DefaultFrameWidth, opt, widget)); // Vertical padding for check mark
 		QRect cr(x + MENU_XTHICKNESS, y+crPadding, checkcol, h - crPadding*2); // Check mark rect
 		QRect sr(x + w - MENU_XTHICKNESS - MENU_ARROW_WIDTH, y + (h - MENU_ARROW_HEIGHT)/2, MENU_ARROW_WIDTH, MENU_ARROW_HEIGHT); // arrow indicator rect		
 		QRect tr(sr.left() - MENU_HMARGIN - tab, y, tab, h); // tab/accelerator rect
