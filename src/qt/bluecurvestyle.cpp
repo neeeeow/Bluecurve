@@ -1222,10 +1222,7 @@ BluecurveStyle::drawPrimitive(PrimitiveElement pe, const QStyleOption *opt,
 	}
 	case PE_IndicatorHeaderArrow: {
 		const QStyleOptionHeader *header = qstyleoption_cast<const QStyleOptionHeader *>(opt);
-		if (!header)
-			break;
-
-		if (header->sortIndicator == QStyleOptionHeader::None)
+		if (!header || (header->sortIndicator == QStyleOptionHeader::None))
 			break;
 
 		proxy()->drawPrimitive((header->sortIndicator == QStyleOptionHeader::SortUp) ?
@@ -2425,7 +2422,9 @@ BluecurveStyle::drawControl(ControlElement control, const QStyleOption *opt,
 		}
 
 		// Draw the progress bar
-		drawGradientBox(p, progressBar, bar->palette, GradientStyle::ProgressBar, !(bar->state & State_Horizontal));
+		QStyleOptionProgressBar chunk(*bar);
+		chunk.rect = progressBar;
+		proxy()->drawPrimitive(PE_IndicatorProgressChunk, &chunk, p, widget);
 		
 		break;
 	}
