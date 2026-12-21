@@ -1492,9 +1492,6 @@ BluecurveStyle::drawControl(ControlElement control, const QStyleOption *opt,
 	}
 
 	case CE_ScrollBarSlider: {
-		if (opt->rect.isEmpty())
-			break;
-		
 		// Slider background				
 		drawLightBevel(p, opt->rect, opt->palette, false, proxy()->pixelMetric(PM_DefaultFrameWidth, opt, widget),
 					   ((opt->state & State_Enabled) && (opt->state & State_MouseOver)) ?
@@ -3482,6 +3479,13 @@ BluecurveStyle::pixelMetric(PixelMetric metric, const QStyleOption *opt,
 		ret = 20;
 		break;
 
+	case PM_HeaderMargin:
+		// Headers use same sizing logic as buttons
+		ret = proxy()->pixelMetric(PM_DefaultFrameWidth, opt, widget)
+			+ proxy()->pixelMetric(PM_ButtonMargin, opt, widget) / 2;
+		break;
+
+
 	// CHECKBOXES / RADIO BUTTONS
 	// -------------------------------------------------------------------
 	case PM_IndicatorWidth:
@@ -3701,11 +3705,8 @@ BluecurveStyle::sizeFromContents(ContentsType contents,
 		const int fw = proxy()->pixelMetric(PM_DefaultFrameWidth, toolbutton, widget);
 		const int bm = proxy()->pixelMetric(PM_ButtonMargin, toolbutton, widget);
 
-		// At a minimum, GTK expects a toolbutton to contain a combobox arrow, so the size must
-		// never be smaller than this!		
 		if (toolbutton->features & QStyleOptionToolButton::MenuButtonPopup)
 			size.rwidth() -= proxy()->pixelMetric(PM_MenuButtonIndicator, toolbutton, widget);
-		size = QSize(qMax(size.width(), COMBO_MIN_ARROW_SIZE), qMax(size.height(), COMBO_MIN_ARROW_SIZE));
 		size = QSize(size.width() + fw*2 + bm, size.height() + fw*2 + bm);
 		if (toolbutton->features & QStyleOptionToolButton::MenuButtonPopup)
 			size.rwidth() += fw*2 + bm + COMBO_MIN_ARROW_SIZE;
