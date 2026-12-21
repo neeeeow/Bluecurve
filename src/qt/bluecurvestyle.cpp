@@ -2237,7 +2237,7 @@ BluecurveStyle::drawControl(ControlElement control, const QStyleOption *opt,
 			int tf = Qt::AlignVCenter | Qt::TextShowMnemonic | Qt::TextDontClip | Qt::TextSingleLine;
 			if (!proxy()->styleHint(SH_UnderlineShortcut, menuitem, widget))
 				tf |= Qt::TextHideMnemonic;
-			QPalette::ColorRole textRole = (enabled && active) ? QPalette::HighlightedText : QPalette::ButtonText;
+			const QPalette::ColorRole textRole = (enabled && active) ? QPalette::HighlightedText : QPalette::ButtonText;
 
 			// draw accelerator/tab-text
 			if (t >= 0) {
