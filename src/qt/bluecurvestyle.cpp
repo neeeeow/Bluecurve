@@ -3693,18 +3693,13 @@ BluecurveStyle::sizeFromContents(ContentsType contents,
 	// BUTTONS
 	// -------------------------------------------------------------------
 	case CT_PushButton: {
-		const QStyleOptionButton *button = qstyleoption_cast<const QStyleOptionButton *>(opt);
-		if (!button)
-			break;
-
-		size = QCommonStyle::sizeFromContents( contents, button, contentsSize, widget );
+		size = QCommonStyle::sizeFromContents( contents, opt, contentsSize, widget );
 		if (widget && qobject_cast<QDialogButtonBox *>(widget->parentWidget())) {
 			// Dialog buttons in GTK 2 have a hardcoded min width of 85 and min height of 27, and
 			// an additional 4px of padding added horizontally
 			size.rwidth() += 8;
 			size = size.expandedTo(QSize(85, 27));
 		}
-		
 		break;
 	}
 
