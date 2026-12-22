@@ -632,11 +632,11 @@ BluecurveStyle::iconPixmap(const QIcon &icon, const QSize &size,
 		return QPixmap();
 #if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
 	Q_UNUSED(widget);
-	QPixmap pm = icon.pixmap(size, getDpr(p), QIcon::Normal, state);
+	const QPixmap pm = icon.pixmap(size, getDpr(p), QIcon::Normal, state);
 #else
 	Q_UNUSED(p);
-	QPixmap pm = icon.pixmap(widget ? widget->window()->windowHandle() : nullptr,
-							 size, QIcon::Normal, state);
+	const QPixmap pm = icon.pixmap(widget ? widget->window()->windowHandle() : nullptr,
+								   size, QIcon::Normal, state);
 #endif	
 	return proxy()->generatedIconPixmap(mode, pm, opt);
 }
@@ -662,13 +662,10 @@ BluecurveStyle::drawLightBevel(QPainter *p, const QRect &rect, const QPalette &p
 	
 	// Set the colors used
 	const auto cdata = lookupData(palette);
-	QColor border, light, shadow;
-	if (btnPal)
-		border = dark ? cdata->btnShades[6] : cdata->btnShades[5];
-	else
-		border = dark ? cdata->bgShades[6] : cdata->bgShades[5];
-	light = Qt::white;
-	shadow = btnPal ? cdata->btnShades[2] : cdata->bgShades[2];
+	const QColor &border = btnPal ? (dark ? cdata->btnShades[6] : cdata->btnShades[5])
+								  : (dark ? cdata->bgShades[6] : cdata->bgShades[5]);
+	const QColor light = Qt::white;
+	const QColor &shadow = btnPal ? cdata->btnShades[2] : cdata->bgShades[2];
 
 	// Draw the bevel
 	draw3dBevel(p, rect, sunken, lineWidth, border, light, shadow, fill);
@@ -693,7 +690,7 @@ BluecurveStyle::drawGradientBox(QPainter *p, const QRect &rect, const QPalette &
 	gradient.setCoordinateMode(QGradient::ObjectBoundingMode);
 	gradient.setColorAt(0, shade(palette.highlight().color(), shade1));
 	gradient.setColorAt(1, shade(palette.highlight().color(), shade2));
-	QBrush gradBrush(gradient);
+	const QBrush gradBrush(gradient);
 
 	// Draw the bevel
 	draw3dBevel(p, rect, false, proxy()->pixelMetric(PM_DefaultFrameWidth),
@@ -720,7 +717,7 @@ BluecurveStyle::drawItemText(QPainter *painter, const QRect &rect, int alignment
 				painter->setPen(savedPen);
 			return;
 		} else if (proxy()->styleHint(SH_EtchDisabledText)) {
-			QPen pen = painter->pen();
+			const QPen pen = painter->pen();
 			painter->setPen(Qt::white); // Compared to QStyle's default implementation, Bluecurve *always* uses white etching
 			painter->drawText(rect.translated(1, 1), alignment, text);
 			painter->setPen(pen);
@@ -1373,7 +1370,7 @@ BluecurveStyle::drawControl(ControlElement control, const QStyleOption *opt,
 		}
 
 		if (opt->state & State_Horizontal) {
-			int xx = r.left() + (r.width() - 4) / 2;
+			const int xx = r.left() + (r.width() - 4) / 2;
 			int yy = r.top() + (r.height() - 25) / 2;
 
 			for (int i = 0; i < 5; yy += 5, i++) {
@@ -1384,7 +1381,7 @@ BluecurveStyle::drawControl(ControlElement control, const QStyleOption *opt,
 			}			
 		} else {
 			int xx = r.left() + (r.width() - 25) / 2;
-			int yy = r.top() + (r.height() - 4) / 2;
+			const int yy = r.top() + (r.height() - 4) / 2;
 
 			for (int i = 0; i < 5; xx += 5, i++) {
 				p->setPen(cdata->bgShades[5]);
@@ -1638,7 +1635,7 @@ BluecurveStyle::drawControl(ControlElement control, const QStyleOption *opt,
 			}
 
 			const int indent = dwOpt->fontMetrics.descent();
-			QRect textRect = r.adjusted(indent, 0, -indent, 0);
+			const QRect textRect = r.adjusted(indent, 0, -indent, 0);
 			if (textRect.isValid()) {
 				const QString title = dwOpt->fontMetrics.elidedText(
 					dwOpt->title, Qt::ElideRight, textRect.width());
@@ -2057,9 +2054,8 @@ BluecurveStyle::drawControl(ControlElement control, const QStyleOption *opt,
 		if (tab->state & State_HasFocus) {
 			const int OFFSET = 1 + proxy()->pixelMetric(PM_DefaultFrameWidth, tab, widget);
 
-			int x1, x2;
-			x1 = tab->rect.left();
-			x2 = tab->rect.right() - 1;
+			const int x1 = tab->rect.left();
+			const int x2 = tab->rect.right() - 1;
 
 			QStyleOptionFocusRect fropt;
 			fropt.QStyleOption::operator=(*tab);
@@ -2097,7 +2093,7 @@ BluecurveStyle::drawControl(ControlElement control, const QStyleOption *opt,
 		p->drawLine(r.right() - 1, r.top() + 1, r.right() -1, r.bottom()); // right
 
 		// Fill rectangle
-		QRect fr = r.adjusted(2, 2, -2, 0);
+		const QRect fr = r.adjusted(2, 2, -2, 0);
 		if (fr.isValid())
 			p->fillRect(fr, selected ? opt->palette.window() : opt->palette.mid());
 		p->restore();
@@ -2178,6 +2174,8 @@ BluecurveStyle::drawControl(ControlElement control, const QStyleOption *opt,
 #endif
 		const int checkcol = qMax<int>(menuitem->maxIconWidth, MENU_MIN_CHECK_COL);
 		const int iconExtent = proxy()->pixelMetric(PM_SmallIconSize, menuitem, widget);
+		const QStringView s(menuitem->text);
+		const qsizetype t = s.indexOf(u'\t');
 		
 		const bool enabled = menuitem->state & State_Enabled;
 		const bool checked = menuitem->checkType != QStyleOptionMenuItem::NotCheckable
@@ -2200,7 +2198,7 @@ BluecurveStyle::drawControl(ControlElement control, const QStyleOption *opt,
 		QRect sr(x + w - MENU_XTHICKNESS - MENU_ARROW_WIDTH, y + (h - MENU_ARROW_HEIGHT)/2, MENU_ARROW_WIDTH, MENU_ARROW_HEIGHT); // arrow indicator rect		
 		QRect tr((subMenu ? (sr.left() - MENU_ARROW_SPACING) : (x + w - MENU_XTHICKNESS - MENU_HPADDING)) - tab, y, tab, h); // tab/accelerator rect
 		QRect ir(cr.right() + MENU_HPADDING + 1, y, tr.left() - cr.right() -
-				 MENU_HPADDING - (menuitem->text.contains(u'\t') ? MENU_ACCEL_SPACING : 0) - 1, h); // main text rect
+				 MENU_HPADDING - ((t >= 0) ? MENU_ACCEL_SPACING : 0) - 1, h); // main text rect
 		if ( reverse ) {
 			cr = visualRect( menuitem->direction, menuitem->rect, cr );
 			sr = visualRect( menuitem->direction, menuitem->rect, sr );
@@ -2230,10 +2228,8 @@ BluecurveStyle::drawControl(ControlElement control, const QStyleOption *opt,
 		}
 
 		// Draw the text
-		QStringView s(menuitem->text);
 		if (!s.isEmpty()) {
 			// Set up text
-			qsizetype t = s.indexOf(u'\t');
 			int tf = Qt::AlignVCenter | Qt::TextShowMnemonic | Qt::TextDontClip | Qt::TextSingleLine;
 			if (!proxy()->styleHint(SH_UnderlineShortcut, menuitem, widget))
 				tf |= Qt::TextHideMnemonic;
@@ -2390,10 +2386,9 @@ BluecurveStyle::drawControl(ControlElement control, const QStyleOption *opt,
 		// Compute the area over which to draw the bar
 		QRect progressBar;
 		if (indeterminate) {
-			int start, length, remains;
-			length = qMax(2, (horizontal ? w : h) / 5);
-			remains = qMax((horizontal ? w : h) - length, 1);
-			start = qMax(0, bar->progress) % (remains * 2);
+			const int length = qMax(2, (horizontal ? w : h) / 5);
+			const int remains = qMax((horizontal ? w : h) - length, 1);
+			int start = qMax(0, bar->progress) % (remains * 2);
 			if (start > remains)
 				start = 2 * remains - start;
 
@@ -2884,8 +2879,8 @@ BluecurveStyle::drawComplexControl(ComplexControl control, const QStyleOptionCom
 			// Draw the indicator
 			const int margin = fw + 1;
 			spinBtn.rect.adjust(margin, margin, -margin, -margin);
-			PrimitiveElement pe = (spinbox->buttonSymbols == QAbstractSpinBox::PlusMinus ? (sc == SC_SpinBoxUp ? PE_IndicatorSpinPlus : PE_IndicatorSpinMinus)
-								   : (sc == SC_SpinBoxUp ? PE_IndicatorSpinUp : PE_IndicatorSpinDown));
+			const PrimitiveElement pe = (spinbox->buttonSymbols == QAbstractSpinBox::PlusMinus ? (sc == SC_SpinBoxUp ? PE_IndicatorSpinPlus : PE_IndicatorSpinMinus)
+										 : (sc == SC_SpinBoxUp ? PE_IndicatorSpinUp : PE_IndicatorSpinDown));
 			proxy()->drawPrimitive(pe, &spinBtn, p, widget);
 		};
 		drawBtn(SC_SpinBoxUp); drawBtn(SC_SpinBoxDown);		
@@ -3199,7 +3194,7 @@ BluecurveStyle::subControlRect(ComplexControl control, const QStyleOptionComplex
 
 		// calculate slider length
 		if (scrollbar->maximum != scrollbar->minimum) {
-			uint range = scrollbar->maximum - scrollbar->minimum;
+			const uint range = scrollbar->maximum - scrollbar->minimum;
 			sliderlen = (qint64(scrollbar->pageStep) * maxlen) / (range + scrollbar->pageStep);
 
 			const int slidermin = proxy()->pixelMetric(PM_ScrollBarSliderMin, scrollbar, widget);
@@ -3353,7 +3348,7 @@ BluecurveStyle::subControlRect(ComplexControl control, const QStyleOptionComplex
 
 		// set width (in GTK 2 it's equal to arrowSize + 2*xthickness, with arrowSize = max(font_pt_px, 6))
 		const QFont font = widget ? widget->font() : QFont();
-		int arrowSize = qMax((font.pixelSize() > 0) ? font.pixelSize() : qRound(font.pointSizeF()), 6) & ~1;		
+		const int arrowSize = qMax((font.pixelSize() > 0) ? font.pixelSize() : qRound(font.pointSizeF()), 6) & ~1;		
 		bs.setWidth(qMin(spinbox->rect.width(),
 						 arrowSize + 2 * proxy()->pixelMetric(PM_DefaultFrameWidth, spinbox, widget)));
 
@@ -3847,7 +3842,7 @@ BluecurveStyle::sizeFromContents(ContentsType contents,
 			break;
 
 		const int thickness = proxy()->pixelMetric(PM_SliderThickness, slider, widget);
-		bool horizontal = (slider->orientation == Qt::Horizontal);
+		const bool horizontal = (slider->orientation == Qt::Horizontal);
 		size = QCommonStyle::sizeFromContents( contents, slider, contentsSize, widget ).expandedTo(
 			QSize(horizontal ? 0 : thickness, horizontal ? thickness : 0));
 		break;
