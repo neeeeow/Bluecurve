@@ -998,8 +998,7 @@ BluecurveStyle::drawPrimitive(PrimitiveElement pe, const QStyleOption *opt,
 			break;
 
 		draw3dBevel(p, lineedit->rect, true, lineedit->lineWidth,
-					cdata->btnShades[5], Qt::white, cdata->btnShades[1],
-					nullptr);
+					cdata->btnShades[5], Qt::white, cdata->btnShades[1]);
 		
 		break;
 	}
@@ -1143,10 +1142,9 @@ BluecurveStyle::drawPrimitive(PrimitiveElement pe, const QStyleOption *opt,
 		if (!lineedit)
 			break;
 
-		draw3dBevel(p, lineedit->rect, true, lineedit->lineWidth,
-					cdata->btnShades[5], Qt::white, cdata->btnShades[1],
-					&lineedit->palette.base());
-		
+		p->fillRect(lineedit->rect, lineedit->palette.base());
+		if (lineedit->lineWidth > 0)
+			proxy()->drawPrimitive(PE_FrameLineEdit, lineedit, p, widget);
 		break;
 	}
 
