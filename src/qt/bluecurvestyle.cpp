@@ -1657,27 +1657,29 @@ BluecurveStyle::drawControl(ControlElement control, const QStyleOption *opt,
 		if (!button)
 			break;
 
-		int shiftX = 0;
-		int shiftY = 0;
-		if (button->state & (State_Sunken | State_On)) {
-			shiftX = proxy()->pixelMetric(PM_ButtonShiftHorizontal, button, widget);
-			shiftY = proxy()->pixelMetric(PM_ButtonShiftVertical, button, widget);
-		}
-		
-		QRect textRect = button->rect;
+		// set text flags
 		int tf = Qt::AlignVCenter | Qt::TextShowMnemonic;
 		if (!proxy()->styleHint(SH_UnderlineShortcut, button, widget))
 			tf |= Qt::TextHideMnemonic;
 
+		// rect in which we draw the button text!
+		QRect textRect = button->rect;
+		if (button->state & (State_Sunken | State_On))
+			textRect.translate(proxy()->pixelMetric(PM_ButtonShiftHorizontal, button, widget),
+							   proxy()->pixelMetric(PM_ButtonShiftVertical, button, widget));
+
 		if (button->features & QStyleOptionButton::HasMenu) {
+			// If the button has a menu, we need to shift the contents to make way for the
+			// menu indicator
 			const int indicatorSize = proxy()->pixelMetric(PM_MenuButtonIndicator, button, widget);
-			if (button->direction == Qt::LeftToRight)
-				textRect.adjust(0, 0, -indicatorSize, 0);
-			else
+			if (button->direction == Qt::RightToLeft)
 				textRect.adjust(indicatorSize, 0, 0, 0);
+			else
+				textRect.adjust(0, 0, -indicatorSize, 0);
 		}
 
 		if (!button->icon.isNull()) {
+			// Draw the pixmap
 			const QIcon::Mode mode = button->state & State_Enabled ?
 				((button->state & State_MouseOver) && !(button->state & State_Sunken) ? QIcon::Active : QIcon::Normal)
 				: QIcon::Disabled;
@@ -1711,15 +1713,15 @@ BluecurveStyle::drawControl(ControlElement control, const QStyleOption *opt,
 			else
 				textRect.setLeft(iconRect.left() + iconRect.width() + iconSpacing / 2 - 1);
 
+			proxy()->drawItemPixmap(p, iconRect, Qt::AlignCenter, pixmap);
+
+			// If we have a pixmap, align the text to the left
 			tf |= visualAlignment(button->direction, Qt::AlignLeft);
-			
-			iconRect.translate(shiftX, shiftY);
-			proxy()->drawItemPixmap(p, iconRect, Qt::AlignCenter, pixmap);			
 		} else {
+			// For an iconless button, align the text in the middle
 			tf |= Qt::AlignHCenter;
 		}
 
-		textRect.translate(shiftX, shiftY);
 		proxy()->drawItemText(p, textRect, tf, button->palette, (button->state & State_Enabled),
 					 button->text, QPalette::ButtonText);
 		
@@ -1732,12 +1734,9 @@ BluecurveStyle::drawControl(ControlElement control, const QStyleOption *opt,
 			break;
 
 		QRect rect = toolbutton->rect;
-		int shiftX = 0;
-		int shiftY = 0;
-		if (toolbutton->state & (State_Sunken | State_On)) {
-			shiftX = proxy()->pixelMetric(PM_ButtonShiftHorizontal, toolbutton, widget);
-			shiftY = proxy()->pixelMetric(PM_ButtonShiftVertical, toolbutton, widget);
-		}
+		if (toolbutton->state & (State_Sunken | State_On))
+			rect.translate(proxy()->pixelMetric(PM_ButtonShiftHorizontal, toolbutton, widget),
+						   proxy()->pixelMetric(PM_ButtonShiftVertical, toolbutton, widget));
 
 		Qt::ToolButtonStyle buttonStyle = toolbutton->toolButtonStyle;
 		if (buttonStyle == Qt::ToolButtonFollowStyle)
@@ -1753,7 +1752,6 @@ BluecurveStyle::drawControl(ControlElement control, const QStyleOption *opt,
 				alignment |= Qt::TextHideMnemonic;
 			p->save();
 			p->setFont(toolbutton->font);
-			rect.translate(shiftX, shiftY);
 			const auto *d = static_cast<const QCommonStylePrivate *>(d_ptr.data());
 			const QString text = d ? d->toolButtonElideText(toolbutton, rect, alignment) : toolbutton->text;
 			proxy()->drawItemText(p, rect, alignment, toolbutton->palette,
@@ -1814,32 +1812,31 @@ BluecurveStyle::drawControl(ControlElement control, const QStyleOption *opt,
 					pr.setHeight(pmSize.height() + 4); //### 4 is currently hardcoded in QToolButton::sizeHint()
 					tr.adjust(0, pr.height() - 1, 0, -1);
 					if (!hasArrow) {
-						proxy()->drawItemPixmap(p, visualRect(toolbutton->direction, rect, pr).translated(shiftX, shiftY),
+						proxy()->drawItemPixmap(p, visualRect(toolbutton->direction, rect, pr),
 												Qt::AlignCenter, pm);
 					} else {
-						drawToolArrow(visualRect(toolbutton->direction, rect, pr).translated(shiftX, shiftY));
+						drawToolArrow(visualRect(toolbutton->direction, rect, pr));
 					}
 					alignment |= Qt::AlignCenter;					
 				} else {
 					pr.setWidth(pmSize.width() + 4); //### 4 is currently hardcoded in QToolButton::sizeHint()
 					tr.adjust(pr.width(), 0, 0, 0);
 					if (!hasArrow) {
-						proxy()->drawItemPixmap(p, visualRect(toolbutton->direction, rect, pr).translated(shiftX, shiftY),
+						proxy()->drawItemPixmap(p, visualRect(toolbutton->direction, rect, pr),
 												Qt::AlignCenter, pm);
 					} else {
-						drawToolArrow(visualRect(toolbutton->direction, rect, pr).translated(shiftX, shiftY));
+						drawToolArrow(visualRect(toolbutton->direction, rect, pr));
 					}
 					alignment |= visualAlignment(toolbutton->direction, Qt::AlignLeft) | Qt::AlignVCenter;
 				}
 				const auto *d = static_cast<const QCommonStylePrivate *>(d_ptr.data());
 				const QString text = d ? d->toolButtonElideText(toolbutton, tr, alignment) : toolbutton->text;
-				proxy()->drawItemText(p, visualRect(toolbutton->direction, rect, tr).translated(shiftX, shiftY),
+				proxy()->drawItemText(p, visualRect(toolbutton->direction, rect, tr),
 									  alignment, toolbutton->palette,
 									  toolbutton->state & State_Enabled, text,
 									  QPalette::ButtonText);
 				p->restore();
 			} else {
-				rect.translate(shiftX, shiftY);
 				if (hasArrow) {
 					drawToolArrow(rect);
 				} else {
