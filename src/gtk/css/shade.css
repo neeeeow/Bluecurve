@@ -2,7 +2,7 @@
  * Bluecurve GTK 3/4 theme
  * CSS shade definitions
  *
- * Copyright (C) 2024-2025 | neeeeow
+ * Copyright (C) 2024-2027 | neeeeow
  * https://github.com/neeeeow/Bluecurve
  *
  * This program is free software: you can redistribute it and/or modify
@@ -183,3 +183,24 @@
 @define-color headerbar_backdrop_button_border mix(@theme_dark_normal_color, @theme_bg_color, 0.4);
 @define-color headerbar_backdrop_button_1 mix(@theme_light_normal_color, @theme_bg_color, 0.7);
 @define-color headerbar_backdrop_button_2 mix(@theme_light_normal_color, @theme_bg_color, 0.9);
+
+/**********************************************/
+/* Standard GTK 3 / GTK 4 public color aliases */
+/**********************************************/
+
+@define-color borders @border_color;
+@define-color unfocused_borders @border_color;
+@define-color content_view_bg @theme_base_color;
+@define-color theme_unfocused_fg_color @theme_fg_color;
+@define-color theme_unfocused_text_color @theme_text_color;
+@define-color theme_unfocused_bg_color @theme_bg_color;
+@define-color theme_unfocused_base_color @theme_base_color;
+@define-color unfocused_insensitive_color @insensitive_fg_color;
+
+@define-color window_bg_color @theme_bg_color;
+@define-color window_fg_color @theme_fg_color;
+@define-color view_bg_color @theme_base_color;
+@define-color view_fg_color @theme_text_color;
+@define-color accent_bg_color @theme_selected_bg_color;
+@define-color accent_fg_color @theme_selected_fg_color;
+@define-color accent_color @theme_selected_bg_color;

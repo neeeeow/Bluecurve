@@ -1,8 +1,23 @@
-// Bluecurve GTK 3/4 theme
-// Unified GTK 3 and GTK 4 stylesheet (expects $gtk-version: 3 or 4)
-//
-// Copyright (C) 2024-2025 | neeeeow
-// https://github.com/neeeeow/Bluecurve
+/**
+ * Bluecurve GTK 3/4 theme
+ * GTK 3/4 stylesheet (expects $gtk-version: 3 or 4)
+ *
+ * Copyright (C) 2024-2027 | neeeeow
+ * https://github.com/neeeeow/Bluecurve
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
 
 @import 'colors';
 @import 'functions';
@@ -64,7 +79,7 @@ dialog box.dialog-vbox {
 @if $gtk-version == 3 {
 	*:selected, *:active, selection {
 		background-color: $theme_unfocused_selected_bg_color;
-		color: $text_active_color;
+		color: $theme_unfocused_selected_fg_color;
 	}
 
 	*:selected:focus, *:active:focus, selection:focus {
@@ -78,7 +93,7 @@ dialog box.dialog-vbox {
 } @else {
 	:selected, selection {
 		background-color: $theme_unfocused_selected_bg_color;
-		color: $text_active_color;
+		color: $theme_unfocused_selected_fg_color;
 	}
 
 	*:selected:focus, selection:focus {
@@ -882,7 +897,7 @@ button:checked, button:active, button:active:focus {
 }
 
 button:hover:not(:active) {
-	background-color: $prelight_color;
+	background-color: $bg_prelight_color;
 	border: 1px solid $darker_border_color;
 	box-shadow: inset -1px -1px $box_shadow_dark_color, inset 1px 1px $box_shadow_light_color;
 }
@@ -1215,7 +1230,7 @@ scale.horizontal slider {
 scale.horizontal slider:active,
 scale.horizontal slider:active:focus,
 scale.horizontal slider:hover {
-	background: scaleSliderBackground(horizontal, $prelight_color);
+	background: scaleSliderBackground(horizontal, $bg_prelight_color);
 }
 
 scale.horizontal slider:disabled {
@@ -1232,7 +1247,7 @@ scale.vertical slider {
 scale.vertical slider:active,
 scale.vertical slider:active:focus,
 scale.vertical slider:hover {
-	background: scaleSliderBackground(vertical, $prelight_color);
+	background: scaleSliderBackground(vertical, $bg_prelight_color);
 }
 
 scale.vertical slider:disabled {
@@ -1351,7 +1366,7 @@ scrollbar slider {
 }
 
 scrollbar slider:hover {
-	background-color: $prelight_color;
+	background-color: $bg_prelight_color;
 }
 
 scrollbar.vertical slider {
@@ -1361,7 +1376,7 @@ scrollbar.vertical slider {
 }
 
 scrollbar.vertical slider:hover {
-	background: scrollbarSliderBackground(vertical, $prelight_color, $scrollbar-grab-shift);
+	background: scrollbarSliderBackground(vertical, $bg_prelight_color, $scrollbar-grab-shift);
 }
 
 scrollbar.horizontal slider {
@@ -1371,7 +1386,7 @@ scrollbar.horizontal slider {
 }
 
 scrollbar.horizontal slider:hover {
-	background: scrollbarSliderBackground(horizontal, $prelight_color, $scrollbar-grab-shift);
+	background: scrollbarSliderBackground(horizontal, $bg_prelight_color, $scrollbar-grab-shift);
 }
 
 @if $gtk-version == 3 {
@@ -1391,7 +1406,7 @@ scrollbar.horizontal slider:hover {
 	}
 
 	scrollbar.vertical button.up:hover {
-		background: smallArrow(up, $button_icon_hover_color), $prelight_color;
+		background: smallArrow(up, $button_icon_hover_color), $bg_prelight_color;
 	}
 
 	scrollbar.vertical button.up:active {
@@ -1407,7 +1422,7 @@ scrollbar.horizontal slider:hover {
 	}
 
 	scrollbar.vertical button.down:hover {
-		background: smallArrow(down, $button_icon_hover_color), $prelight_color;
+		background: smallArrow(down, $button_icon_hover_color), $bg_prelight_color;
 	}
 
 	scrollbar.vertical button.down:active {
@@ -1423,7 +1438,7 @@ scrollbar.horizontal slider:hover {
 	}
 
 	scrollbar.horizontal button.up:hover {
-		background: smallArrow(left, $button_icon_hover_color), $prelight_color;
+		background: smallArrow(left, $button_icon_hover_color), $bg_prelight_color;
 	}
 
 	scrollbar.horizontal button.up:active {
@@ -1439,7 +1454,7 @@ scrollbar.horizontal slider:hover {
 	}
 
 	scrollbar.horizontal button.down:hover {
-		background: smallArrow(right, $button_icon_hover_color), $prelight_color;
+		background: smallArrow(right, $button_icon_hover_color), $bg_prelight_color;
 	}
 
 	scrollbar.horizontal button.down:active {
@@ -2177,7 +2192,7 @@ row {
 	/**********************************************/
 
 	gridview child:selected label {
-		color: $text_active_color;
+		color: $theme_unfocused_selected_fg_color;
 	}
 
 	gridview child:selected:focus label {
@@ -2242,7 +2257,7 @@ paned.vertical > separator {
 }
 
 paned.vertical > separator:hover {
-	background: panedGrabBackground(vertical, $prelight_color);
+	background: panedGrabBackground(vertical, $bg_prelight_color);
 }
 
 paned.horizontal > separator {
@@ -2254,7 +2269,7 @@ paned.horizontal > separator {
 }
 
 paned.horizontal > separator:hover {
-	background: panedGrabBackground(horizontal, $prelight_color);
+	background: panedGrabBackground(horizontal, $bg_prelight_color);
 }
 
 /**********************************************/
@@ -2268,7 +2283,7 @@ paned.horizontal > separator:hover {
 }
 
 checkbutton:hover, checkbutton:active:focus, radiobutton:hover, radiobutton:active:focus {
-	background-color: $prelight_color;
+	background-color: $bg_prelight_color;
 }
 
 checkbutton label, radiobutton label {
@@ -2539,7 +2554,7 @@ switch:disabled slider {
 }
 
 switch:hover slider {
-	background-color: $prelight_color;
+	background-color: $bg_prelight_color;
 }
 
 /**********************************************/
@@ -2895,7 +2910,7 @@ menu arrow.top,
 
 menu arrow:hover.top,
 .menu arrow:hover.top {
-	background: smallArrow(up, $button_icon_hover_color, $dy: -0.5px), $prelight_color;
+	background: smallArrow(up, $button_icon_hover_color, $dy: -0.5px), $bg_prelight_color;
 }
 
 menu arrow:disabled.top,
@@ -2911,7 +2926,7 @@ menu arrow.bottom,
 
 menu arrow:hover.bottom,
 .menu arrow:hover.bottom {
-	background: smallArrow(down, $button_icon_hover_color, $dy: -0.5px), $prelight_color;
+	background: smallArrow(down, $button_icon_hover_color, $dy: -0.5px), $bg_prelight_color;
 }
 
 menu arrow:disabled.bottom,
@@ -3111,7 +3126,7 @@ printdialog stack grid.vertical {
 	}
 
 	expander title:hover {
-		background-color: $prelight_color;
+		background-color: $bg_prelight_color;
 	}
 
 	expander arrow {
@@ -3131,7 +3146,7 @@ printdialog stack grid.vertical {
 	}
 
 	expander-widget title:hover {
-		background-color: $prelight_color;
+		background-color: $bg_prelight_color;
 	}
 
 	expander-widget expander {

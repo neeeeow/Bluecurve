@@ -1,14 +1,29 @@
-// Bluecurve GTK 3/4 theme
-// SCSS variable bindings for GTK runtime @define-color names
-//
-// Copyright (C) 2024-2025 | neeeeow
-// https://github.com/neeeeow/Bluecurve
+/**
+ * Bluecurve GTK 3/4 theme
+ * SCSS variable bindings for GTK runtime @define-color names
+ *
+ * Copyright (C) 2024-2027 | neeeeow
+ * https://github.com/neeeeow/Bluecurve
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
 
 // Palette colors (defined in gtk.css)
 $theme_fg_color: unquote("@theme_fg_color");
 $theme_text_color: unquote("@theme_text_color");
 $theme_bg_color: unquote("@theme_bg_color");
-$prelight_color: unquote("@prelight_color");
+$bg_prelight_color: unquote("@bg_prelight_color");
 $bg_active_color: unquote("@bg_active_color");
 $theme_base_color: unquote("@theme_base_color");
 $theme_selected_bg_color: unquote("@theme_selected_bg_color");
@@ -17,7 +32,7 @@ $theme_selected_fg_color: unquote("@theme_selected_fg_color");
 $insensitive_bg_color: unquote("@insensitive_bg_color");
 $insensitive_fg_color: unquote("@insensitive_fg_color");
 $insensitive_base_color: unquote("@insensitive_base_color");
-$text_active_color: unquote("@text_active_color");
+$theme_unfocused_selected_fg_color: unquote("@theme_unfocused_selected_fg_color");
 $warning_color: unquote("@warning_color");
 $error_color: unquote("@error_color");
 $success_color: unquote("@success_color");

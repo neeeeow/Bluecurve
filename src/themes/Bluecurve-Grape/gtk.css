@@ -2,7 +2,7 @@
  * Bluecurve GTK 3/4 theme
  * Grape color scheme
  *
- * Copyright (C) 2024-2025 | neeeeow
+ * Copyright (C) 2024-2027 | neeeeow
  * https://github.com/neeeeow/Bluecurve
  *
  * This program is free software: you can redistribute it and/or modify
@@ -27,7 +27,7 @@
 @define-color theme_fg_color #000000; /* fg[NORMAL] */
 @define-color theme_text_color #000000;
 @define-color theme_bg_color #d2d7e5; /* bg[NORMAL] */
-@define-color prelight_color #e2e7f5; /* bg[PRELIGHT] */
+@define-color bg_prelight_color #e2e7f5; /* bg[PRELIGHT] */
 @define-color bg_active_color #b2b7c5; /* bg[ACTIVE] */
 @define-color theme_base_color #ffffff;
 @define-color theme_selected_bg_color #493973; /* bg[SELECTED] */
@@ -36,7 +36,7 @@
 @define-color insensitive_bg_color #c2c7d5; /* bg[INSENSITIVE] */
 @define-color insensitive_fg_color #818a7d; /* fg[INSENSITIVE] */
 @define-color insensitive_base_color #f2f7f5; /* base[INSENSITIVE] */
-@define-color text_active_color #ffffff; /* text[ACTIVE] */
+@define-color theme_unfocused_selected_fg_color #ffffff; /* text[ACTIVE] */
 @define-color warning_color #f57900;
 @define-color error_color #cc0000;
 @define-color success_color #73d216;

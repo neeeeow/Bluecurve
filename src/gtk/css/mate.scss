@@ -2,7 +2,7 @@
  * Bluecurve GTK 3/4 theme
  * CSS rules for MATE UI elements.
  *
- * Copyright (C) 2024-2025 | neeeeow
+ * Copyright (C) 2024-2027 | neeeeow
  * https://github.com/neeeeow/Bluecurve
  *
  * This program is free software: you can redistribute it and/or modify
@@ -91,7 +91,7 @@ PanelToplevel.mate-panel-menu-bar.vertical.right > grid {
 
 .mate-panel-menu-bar #tasklist-button:hover:not(:active),
 #PanelApplet > #showdesktop-button.toggle:hover:not(:active) image {
-	background-color: $prelight_color;
+	background-color: $bg_prelight_color;
 	border: 1px solid $darker_border_color;
 	box-shadow: inset -1px -1px $box_shadow_dark_color, inset 1px 1px $box_shadow_light_color;
 }
