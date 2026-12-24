@@ -17,6 +17,19 @@ pkg_get_variable(GTK3_PREFIX gtk+-3.0 prefix)
 set(THEMES_BUILD_DIR "${CMAKE_BINARY_DIR}/themes")
 
 # Shared build helpers used by theme subdirectories
+function(bluecurve_discover_themes OUT_VAR)
+  file(GLOB CANDIDATES LIST_DIRECTORIES true CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/*")
+  set(THEMES "")
+  foreach(ITEM IN LISTS CANDIDATES)
+    if (IS_DIRECTORY "${ITEM}")
+      get_filename_component(THEME_NAME "${ITEM}" NAME)
+      list(APPEND THEMES "${THEME_NAME}")
+    endif()
+  endforeach()
+  list(SORT THEMES)
+  set(${OUT_VAR} "${THEMES}" PARENT_SCOPE)
+endfunction()
+
 function(bluecurve_copy_file SRC DST OUTPUT_LIST_VAR)
   get_filename_component(DST_DIR "${DST}" DIRECTORY)
   add_custom_command(

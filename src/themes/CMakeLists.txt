@@ -1,13 +1,4 @@
-set(GTK_THEMES
-  Bluecurve
-  Bluecurve-BerriesAndCream
-  Bluecurve-Gnome
-  Bluecurve-Grape
-  Bluecurve-Lime
-  Bluecurve-Slate
-  Bluecurve-Strawberry
-  Bluecurve-Tangerine
-)
+bluecurve_discover_themes(GTK_THEMES)
 
 set(SHARED_CSS_FILES applications.css mate.css shade.css xfce.css)
 set(BLUECURVE_GTK3_DIR "${THEMES_BUILD_DIR}/Bluecurve/gtk-3.0")

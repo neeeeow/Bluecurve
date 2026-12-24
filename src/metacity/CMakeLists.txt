@@ -1,8 +1,4 @@
-set(METACITY_THEMES
-  Bluecurve
-  Bluecurve-Classic-RH8
-  Bluecurve-Classic-RH9
-)
+bluecurve_discover_themes(METACITY_THEMES)
 
 set(METACITY_OUTPUTS "")
 

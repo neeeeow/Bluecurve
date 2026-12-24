@@ -1,13 +1,4 @@
-set(XFWM4_THEMES
-  Bluecurve
-  Bluecurve-BerriesAndCream
-  Bluecurve-Gnome
-  Bluecurve-Grape
-  Bluecurve-Lime
-  Bluecurve-Slate
-  Bluecurve-Strawberry
-  Bluecurve-Tangerine
-)
+bluecurve_discover_themes(XFWM4_THEMES)
 
 set(XFWM4_OUTPUTS "")
 
