@@ -5,6 +5,7 @@ add_library(bluecurve-gtk-module MODULE
   window_tweaks.c
   image_tweaks.c
   button_tweaks.c
+  menu_item_tweaks.c
 )
 
 target_include_directories(bluecurve-gtk-module PRIVATE ${GTK3_INCLUDE_DIRS})

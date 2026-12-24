@@ -21,6 +21,7 @@
 #include "window_tweaks.h"
 #include "image_tweaks.h"
 #include "button_tweaks.h"
+#include "menu_item_tweaks.h"
 
 // Hash tables for mapping labels to icon names
 GHashTable *label_icon_map = NULL;
@@ -123,6 +124,7 @@ gtk_module_init(gint *argc, gchar ***argv)
 	}
 	override_image_class();
 	override_button_class();
+	override_menu_item_class();
 }
 
 G_MODULE_EXPORT const gchar *
