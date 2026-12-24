@@ -18,6 +18,7 @@
 */
 
 #include "window_tweaks.h"
+#include <gtk/gtk.h>
 
 typedef struct {
 	GtkWindow *window;
@@ -27,16 +28,16 @@ typedef struct {
 	gulong subtitle_change_handler;
 } HeaderBarState;
 
-static void (*orig_window_realize)(GtkWidget*);
+static void (*orig_window_realize)(GtkWidget *widget);
+static void window_realize(GtkWidget *widget);
 
-static void window_realize(GtkWidget*);
-static void disable_csd(GtkWindow*);
-static void csd_titlebar_foreach(GtkWidget*, gpointer);
-static void tweak_headerbar(GtkHeaderBar*, GtkWindow*);
-static void headerbar_state_free(gpointer);
-static void update_window_title(HeaderBarState*);
-static void on_headerbar_title_change(GObject*, GParamSpec*, gpointer);
-static void on_headerbar_subtitle_change(GObject*, GParamSpec*, gpointer);
+static void disable_csd(GtkWindow *window);
+static void csd_titlebar_foreach(GtkWidget *widget, gpointer data);
+static void tweak_headerbar(GtkHeaderBar *bar, GtkWindow *window);
+static void headerbar_state_free(gpointer data);
+static void update_window_title(HeaderBarState *state);
+static void on_headerbar_title_change(GObject *object, GParamSpec *pspec, gpointer user_data);
+static void on_headerbar_subtitle_change(GObject *object, GParamSpec *pspec, gpointer user_data);
 
 void
 override_window_class(void)

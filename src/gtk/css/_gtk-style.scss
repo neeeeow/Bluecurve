@@ -913,9 +913,6 @@ button:disabled, spinbutton:disabled {
 		color: $insensitive_fg_color;
 	}
 	background-color: $insensitive_bg_color;
-	@if $gtk-version == 3 {
-		-gtk-icon-effect: dim;
-	}
 }
 
 @if $gtk-version == 3 {
@@ -2956,12 +2953,6 @@ menu arrow:disabled.bottom,
 
 treeview.view {
 	padding: 0 1px;
-}
-
-@if $gtk-version == 3 {
-	treeview.view.image:disabled {
-		-gtk-icon-effect: dim;
-	}
 }
 
 treeview.view.progressbar,

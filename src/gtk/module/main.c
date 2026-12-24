@@ -19,6 +19,7 @@
 #include <gtk/gtk.h>
 
 #include "window_tweaks.h"
+#include "image_tweaks.h"
 
 // Hash tables for mapping labels to icon names
 GHashTable *label_icon_map = NULL;
@@ -119,6 +120,7 @@ gtk_module_init(gint *argc, gchar ***argv)
 		else if (g_strcmp0(csd_env, "0") != 0)
 			g_warning("Invalid option for BLUECURVE_NO_CSD environment variable.");		
 	}
+	override_image_class();
 }
 
 G_MODULE_EXPORT const gchar *
