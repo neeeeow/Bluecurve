@@ -17,8 +17,8 @@
   along with this program.	If not, see <https://www.gnu.org/licenses/>.
 */
 
-#include "image_tweaks.h"
 #include <gtk/gtk.h>
+#include "image_tweaks.h"
 
 static void (*orig_image_realize)(GtkWidget *widget);
 static void image_realize(GtkWidget *widget);

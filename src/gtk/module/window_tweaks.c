@@ -17,8 +17,8 @@
   along with this program.  If not, see <https://www.gnu.org/licenses/>.
 */
 
-#include "window_tweaks.h"
 #include <gtk/gtk.h>
+#include "window_tweaks.h"
 
 typedef struct {
 	GtkWindow *window;
