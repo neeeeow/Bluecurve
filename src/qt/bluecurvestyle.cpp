@@ -980,7 +980,7 @@ BluecurveStyle::drawPrimitive(PrimitiveElement pe, const QStyleOption *opt,
 
 	case PE_FrameMenu: {
 		const int lw = proxy()->pixelMetric(PM_MenuPanelWidth, opt, widget);
-		drawLightBevel(p, opt->rect, opt->palette, false, lw); // never sink menus!
+		drawLightBevel(p, opt->rect, opt->palette, false, lw, nullptr, true); // never sink menus!
 		break;
 	}
 	
@@ -1151,7 +1151,7 @@ BluecurveStyle::drawPrimitive(PrimitiveElement pe, const QStyleOption *opt,
 	case PE_PanelMenu: {
 		// Do *only* the fill here, the menu frame is handled by
 		// PE_FrameMenu
-		p->fillRect(opt->rect, opt->palette.window());
+		p->fillRect(opt->rect, opt->palette.button());
 		break;
 	}
 	
@@ -2148,12 +2148,12 @@ BluecurveStyle::drawControl(ControlElement control, const QStyleOption *opt,
 		
 		// Separator
 		if ( menuitem->menuItemType == QStyleOptionMenuItem::Separator ) {
-			p->fillRect(menuitem->rect, menuitem->palette.window());
+			p->fillRect(menuitem->rect, menuitem->palette.button());
 
 			p->save();
 			const QRect r(scalePainter(p, menuitem->rect));
 			if (r.width() >= 13 && r.height() >= 3) {
-	 			p->setPen(cdata->bgShades[2]);
+	 			p->setPen(cdata->btnShades[2]);
 				p->drawLine(r.left() + 6, r.center().y() - 1, r.right() - 6, r.center().y() - 1);
 				p->setPen(Qt::white);
 				p->drawLine(r.left() + 6, r.center().y(), r.right() - 6, r.center().y());
@@ -2307,7 +2307,7 @@ BluecurveStyle::drawControl(ControlElement control, const QStyleOption *opt,
 	}
 
 	case CE_MenuEmptyArea: {
-		p->fillRect(opt->rect, opt->palette.window());
+		p->fillRect(opt->rect, opt->palette.button());
 		break;
 	}
 
