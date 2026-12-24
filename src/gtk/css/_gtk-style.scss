@@ -1,0 +1,3161 @@
+// Bluecurve GTK 3/4 theme
+// Unified GTK 3 and GTK 4 stylesheet (expects $gtk-version: 3 or 4)
+//
+// Copyright (C) 2024-2025 | neeeeow
+// https://github.com/neeeeow/Bluecurve
+
+@import 'colors';
+@import 'functions';
+@import 'drawing';
+
+$headerbar-active-btn-bg: unquote("linear-gradient(135deg, #{$headerbar_active_button_1}, #{$headerbar_active_button_2})");
+$headerbar-backdrop-btn-bg: unquote("linear-gradient(to bottom, #{$headerbar_backdrop_button_1}, #{$headerbar_backdrop_button_2})");
+
+/**********************************************/
+/* Global style */
+/**********************************************/
+
+* {
+	-GtkMenu-horizontal-offset: -5px;
+	-GtkScrollbar-has-backward-stepper: true;
+	-GtkScrollbar-has-forward-stepper: true;
+	-gtk-icon-style: regular;
+
+	@if $gtk-version == 3 {
+		outline: dotted 1px $outline_color;
+		outline-offset: -4px;
+	}
+
+	color: $theme_text_color;
+}
+
+/**********************************************/
+/* Items with white background (views) */
+/**********************************************/
+
+.view, iconview, textview, treeview {
+	background-color: $theme_base_color;
+}
+
+.view:disabled, iconview:disabled, textview:disabled, treeview:disabled {
+	background-color: $insensitive_bg_color;
+}
+
+/**********************************************/
+/* Items with grey background */
+/**********************************************/
+
+.background, .app-notification, paned {
+	background-color: $theme_bg_color;
+}
+
+/**********************************************/
+/* Items with a transparent background */
+/**********************************************/
+
+dialog box.dialog-vbox {
+	background: transparent;
+}
+
+/**********************************************/
+/* Global selection and disabled colors */
+/**********************************************/
+
+@if $gtk-version == 3 {
+	*:selected, *:active, selection {
+		background-color: $theme_unfocused_selected_bg_color;
+		color: $text_active_color;
+	}
+
+	*:selected:focus, *:active:focus, selection:focus {
+		background-color: $theme_selected_bg_color;
+		color: $theme_selected_fg_color;
+	}
+
+	*:selected label, *:active label {
+		color: $theme_selected_fg_color;
+	}
+} @else {
+	:selected, selection {
+		background-color: $theme_unfocused_selected_bg_color;
+		color: $text_active_color;
+	}
+
+	*:selected:focus, selection:focus {
+		background-color: $theme_selected_bg_color;
+		color: $theme_selected_fg_color;
+	}
+}
+
+*:disabled {
+	color: $insensitive_fg_color;
+	text-shadow: $theme_selected_fg_color 1px 1px;
+}
+
+@if $gtk-version == 3 {
+	label:disabled {
+		color: $insensitive_fg_color;
+		text-shadow: $theme_selected_fg_color 1px 1px;
+	}
+} @else {
+	text:disabled,
+	label:disabled {
+		color: $insensitive_fg_color;
+		text-shadow: $theme_selected_fg_color 1px 1px;
+	}
+}
+
+/**********************************************/
+/* Rubberbands */
+/**********************************************/
+
+.view.rubberband,
+.rubberband,
+view rubberband,
+rubberband {
+	background-color: gtkAlpha($theme_selected_bg_color, 0.25);
+	border: 1px solid $theme_selected_bg_color;
+}
+
+/**********************************************/
+/* Metacity window decoration colors */
+/**********************************************/
+
+window:selected {
+	background-color: $theme_selected_bg_color;
+	color: $theme_selected_fg_color;
+}
+
+window:disabled {
+	color: $insensitive_fg_color;
+	background-color: $insensitive_bg_color;
+}
+
+@if $gtk-version == 4 {
+	/**********************************************/
+	/* Disabled icon effects */
+	/**********************************************/
+
+	image:disabled,
+	button:disabled image,
+	spinbutton button:disabled image,
+	box.toolbar button:disabled image,
+	box.primary-toolbar button:disabled image {
+		-gtk-icon-filter: opacity(0.5);
+	}
+
+	button.flat:disabled image,
+	box.toolbar button:checked:disabled image,
+	box.primary-toolbar button:checked:disabled image {
+		-gtk-icon-filter: none;
+	}
+}
+
+/**********************************************/
+/* Client side decorations */
+/**********************************************/
+
+@if $gtk-version == 3 {
+	.background.csd decoration,
+	window.unified {
+		background: $theme_bg_color;
+		border-width: 0px;
+		border-radius: 7px;
+		margin: 3px;
+		padding: 0 4px 4px 4px;
+		box-shadow:
+			0 2px 9px 5px $wm_shadow,
+			0 0 0 1px $wm_border;
+	}
+
+	.background.csd decoration:backdrop,
+	window.unified:backdrop {
+		box-shadow:
+			0 2px 9px 5px transparent,
+			0 2px 5px 2px $wm_shadow,
+			0 0 0 1px $wm_border;
+	}
+
+	.background.solid-csd decoration {
+		border-radius: 0;
+		margin: 0;
+		padding: 0 4px 4px 4px;
+		background-color: $theme_bg_color;
+		border: solid 1px $wm_border;
+		box-shadow: none;
+	}
+
+	.background.csd.popup decoration,
+	.background.solid-csd.popup decoration,
+	.background.csd.maximized decoration,
+	.background.solid-csd.maximized decoration {
+		padding: 0px; /* Remove padding for menus & maximised windows */
+	}
+
+	.tiled decoration {
+		border-radius: 0;
+		background-color: $theme_bg_color;
+	}
+
+	.ssd decoration {
+		box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.23);
+	}
+
+	messagedialog.csd decoration {
+		border-radius: 7px;
+		box-shadow: 0 1px 5px $wm_shadow;
+	}
+
+	/* Override CSD settings for tooltips & popups */
+	tooltip decoration,
+	.tooltip decoration,
+	tooltip.csd decoration,
+	.tooltip.csd decoration,
+	tooltip.ssd decoration,
+	.tooltip.ssd decoration,
+	tooltip.solid-csd decoration,
+	.tooltip.solid-csd decoration,
+	tooltip.background.csd decoration,
+	.tooltip.background.csd decoration,
+	tooltip.background.ssd decoration,
+	.tooltip.background.ssd decoration,
+	tooltip.background.solid-csd decoration,
+	.tooltip.background.solid-csd decoration,
+	.popup decoration,
+	.popup.csd decoration,
+	.popup.ssd decoration,
+	.popup.solid-csd decoration,
+	.popup.background.csd decoration,
+	.popup.background.ssd decoration,
+	.popup.background.solid-csd decoration {
+		border-radius: 0;
+		border: 0;
+		box-shadow: none;
+		padding: 0;
+		margin: 0;
+	}
+
+	/* workaround to avoid unwanted black frames if switching compositor on/off */
+	decoration:backdrop,
+	.background decoration {
+		box-shadow: none;
+	}
+} @else {
+	.background.csd,
+	window.unified {
+		background: $theme_bg_color;
+		border-width: 0px;
+		border-radius: 7px;
+		margin: 0;
+		padding: 0 4px 4px 4px;
+		box-shadow:
+			0 2px 15px 5px $wm_shadow,
+			0 0 0 1px $wm_border;
+	}
+
+	.background.csd:backdrop,
+	window.unified:backdrop {
+		box-shadow:
+			0 2px 15px 5px transparent,
+			0 2px 8px 2px $wm_shadow,
+			0 0 0 1px $wm_border;
+	}
+
+	.background.solid-csd {
+		border-radius: 0;
+		margin: 0;
+		padding: 0 4px 4px 4px;
+		background-color: $theme_bg_color;
+		border: solid 1px $wm_border;
+		box-shadow: none;
+	}
+
+	.background.csd.popup,
+	.background.solid-csd.popup,
+	.background.csd.maximized,
+	.background.solid-csd.maximized,
+	.background.csd.fullscreen,
+	.background.solid-csd.fullscreen {
+		padding: 0px; /* Remove padding for menus & maximised windows */
+		border: 0;
+		border-radius: 0px;
+	}
+
+	.tiled {
+		border-radius: 0;
+		background-color: $theme_bg_color;
+	}
+
+	.ssd {
+		box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.23);
+	}
+
+	messagedialog.csd {
+		border-radius: 7px;
+		box-shadow: 0 1px 5px $wm_shadow;
+	}
+
+	/* Override CSD settings for tooltips & popups */
+	tooltip,
+	.tooltip,
+	tooltip.csd,
+	.tooltip.csd,
+	tooltip.ssd,
+	.tooltip.ssd,
+	tooltip.solid-csd,
+	.tooltip.solid-csd,
+	tooltip.background.csd,
+	.tooltip.background.csd,
+	tooltip.background.ssd,
+	.tooltip.background.ssd,
+	tooltip.background.solid-csd,
+	.tooltip.background.solid-csd,
+	.popup,
+	.popup.csd,
+	.popup.ssd,
+	.popup.solid-csd,
+	.popup.background.csd,
+	.popup.background.ssd,
+	.popup.background.solid-csd {
+		border-radius: 0;
+		border: 0;
+		box-shadow: none;
+		padding: 0;
+		margin: 0;
+	}
+
+	/* workaround to avoid unwanted black frames if switching compositor on/off */
+	.background {
+		box-shadow: none;
+	}
+}
+
+/* Headerbar */
+.background.csd headerbar,
+.background.solid-csd headerbar {
+	padding: 0;
+	margin: 0px -4px;
+	min-height: 19px;
+
+	color: $theme_selected_fg_color;
+
+	border-top: 1px solid $headerbar_active_top;
+	border-bottom: 1px solid $headerbar_active_bottom;
+
+	background:
+		-gtk-scaled(url("img/csd_stripes.png"), url("img/csd_stripes_hidpi.png")) repeat,
+		linear-gradient(to bottom,
+			$headerbar_active_1,
+			$headerbar_active_2 25%,
+			$headerbar_active_3 50%,
+			$headerbar_active_2 75%,
+			$headerbar_active_1),
+		$theme_selected_bg_color;
+
+	/* trick to remove the first and last row of the stripes */
+	box-shadow: inset 0px 1px $headerbar_active_1, inset 0px -1px $headerbar_active_1;
+}
+
+.background.csd headerbar {
+	border-radius: 7px 7px 0px 0px;
+}
+
+.background.csd.maximized headerbar,
+.background.solid-csd.maximized headerbar {
+	/* We remove all margins when the window is maximised */
+	margin: 0px;
+	padding-top: 1px;
+	border-radius: 0px;
+	border: 1px solid $wm_border;
+	border-bottom: 1px solid $headerbar_active_bottom;
+
+	box-shadow: inset 0px 2px $headerbar_active_1, inset 0px 1px $headerbar_active_top, inset 0px -1px $headerbar_active_1;
+}
+
+@if $gtk-version == 3 {
+	.background.csd paned headerbar,
+	.background.solid-csd paned headerbar { /* gedit 40 */
+		margin: 0;
+	}
+}
+
+.background.csd headerbar image,
+.background.solid-csd headerbar image {
+	color: $headerbar_active_text;
+	-gtk-icon-style: symbolic;
+}
+
+.background.csd headerbar > separator,
+.background.csd headerbar > .horizontal > separator,
+.background.solid-csd headerbar > separator,
+.background.solid-csd headerbar > .horizontal > separator {
+	background: none;
+	padding: 0;
+	margin: 0px;
+	border: none;
+}
+
+@if $gtk-version == 3 {
+	.background.csd headerbar > .horizontal.right,
+	.background.csd headerbar > .horizontal.left,
+	.background.solid-csd headerbar > .horizontal.right,
+	.background.solid-csd headerbar > .horizontal.left {
+		margin: -1px 0px -1px 0px;
+		border-bottom: 1px solid $headerbar_active_outer_bottom;
+		padding: 1px 5px 0 5px;
+		background: linear-gradient(to bottom,
+			$headerbar_active_outer_1 80%,
+			$headerbar_active_outer_2);
+	}
+
+	.background.csd.maximized headerbar > .horizontal.right,
+	.background.csd.maximized headerbar > .horizontal.left:dir(rtl),
+	.background.solid-csd.maximized headerbar > .horizontal.right,
+	.background.solid-csd.maximized headerbar > .horizontal.left:dir(rtl) {
+		padding-right: 2px;
+	}
+
+	.background.csd.maximized headerbar > .horizontal.left,
+	.background.csd.maximized headerbar > .horizontal.right:dir(rtl),
+	.background.solid-csd.maximized headerbar > .horizontal.left,
+	.background.solid-csd.maximized headerbar > .horizontal.right:dir(rtl) {
+		padding-left: 2px;
+	}
+
+	.background.csd headerbar > .horizontal.right,
+	.background.csd headerbar > .horizontal.left:dir(rtl) {
+		border-radius: 0px 7px 0px 0px;
+	}
+
+	.background.csd headerbar > .horizontal.left,
+	.background.csd headerbar > .horizontal.right:dir(rtl) {
+		border-radius: 7px 0px 0px 0px;
+	}
+
+	.background.csd.maximized headerbar > .horizontal.left,
+	.background.csd.maximized headerbar > .horizontal.left:dir(rtl),
+	.background.csd.maximized headerbar > .horizontal.right,
+	.background.csd.maximized headerbar > .horizontal.right:dir(rtl) {
+		border-radius: 0px;
+	}
+
+	.background.csd headerbar > .horizontal.right,
+	.background.solid-csd headerbar > .horizontal.right,
+	.background.csd headerbar > .horizontal.left:dir(rtl),
+	.background.solid-csd headerbar > .horizontal.left:dir(rtl) {
+		border-left: 1px solid $headerbar_active_outer_side;
+		border-right: none;
+	}
+
+	.background.csd headerbar > .horizontal.left,
+	.background.solid-csd headerbar > .horizontal.left,
+	.background.csd headerbar > .horizontal.right:dir(rtl),
+	.background.solid-csd headerbar > .horizontal.right:dir(rtl) {
+		border-left: none;
+		border-right: 1px solid $headerbar_active_outer_side;
+	}
+} @else {
+	.background.csd headerbar windowcontrols,
+	.background.solid-csd headerbar windowcontrols {
+		margin: -1px 0px -1px 0px;
+		padding: 0 2px;
+		border-bottom: 1px solid $headerbar_active_outer_bottom;
+		border-left: 1px solid $headerbar_active_outer_side;
+		background: linear-gradient(to bottom,
+			$headerbar_active_outer_1 80%,
+			$headerbar_active_outer_2);
+	}
+}
+
+.background.csd headerbar > menubar,
+.background.solid-csd headerbar > menubar {
+	border: 0;
+	padding: 0 1px 0 3px;
+}
+
+.background.csd.maximized headerbar > menubar,
+.background.solid-csd.maximized headerbar > menubar {
+	padding: 0 1px;
+}
+
+.background.csd headerbar checkbutton,
+.background.csd headerbar radiobutton,
+.background.solid-csd headerbar checkbutton,
+.background.solid-csd headerbar radiobutton {
+	background: none;
+}
+
+.background.csd headerbar checkbutton > label,
+.background.csd headerbar radiobutton > label,
+.background.solid-csd headerbar checkbutton > label,
+.background.solid-csd headerbar radiobutton > label {
+	border: 0;
+}
+
+.background.csd headerbar button > label,
+.background.csd headerbar button > box > label,
+.background.csd headerbar label.title,
+.background.csd headerbar label.subtitle,
+.background.csd headerbar menubar > menuitem > label,
+.background.csd headerbar checkbutton > label,
+.background.csd headerbar radiobutton > label,
+.background.solid-csd headerbar button > label,
+.background.solid-csd headerbar button > box > label,
+.background.solid-csd headerbar label.title,
+.background.solid-csd headerbar label.subtitle,
+.background.solid-csd headerbar menubar > menuitem > label,
+.background.solid-csd headerbar checkbutton > label,
+.background.solid-csd headerbar radiobutton > label {
+	color: $headerbar_active_text;
+	text-shadow: $headerbar_active_text_shadow 1px 1px;
+}
+
+.background.csd headerbar label.title,
+.background.solid-csd headerbar label.title,
+.background.csd headerbar button:checked,
+.background.solid-csd headerbar button:checked {
+	font-weight: bold;
+}
+
+.background.csd headerbar:backdrop button > label,
+.background.csd headerbar:backdrop button > box > label,
+.background.csd headerbar:backdrop label.title,
+.background.csd headerbar:backdrop label.subtitle,
+.background.csd headerbar:backdrop menubar > menuitem > label,
+.background.csd headerbar:backdrop checkbutton > label,
+.background.csd headerbar:backdrop radiobutton > label,
+.background.solid-csd headerbar:backdrop button > label,
+.background.solid-csd headerbar:backdrop button > box > label,
+.background.solid-csd headerbar:backdrop label.title,
+.background.solid-csd headerbar:backdrop label.subtitle,
+.background.solid-csd headerbar:backdrop menubar > menuitem > label,
+.background.solid-csd headerbar:backdrop checkbutton > label,
+.background.solid-csd headerbar:backdrop radiobutton > label {
+	color: $insensitive_fg_color;
+	text-shadow: none;
+}
+
+.background.csd headerbar:backdrop,
+.background.solid-csd headerbar:backdrop {
+	color: $insensitive_fg_color;
+	border-top: 0;
+	padding-top: 1px;
+	border-bottom: 1px solid $headerbar_backdrop_bottom;
+
+	background:
+		linear-gradient(to bottom,
+			$headerbar_backdrop_1,
+			$headerbar_backdrop_2 15%,
+			$headerbar_backdrop_2 86%,
+			$headerbar_backdrop_3);
+
+	box-shadow: none;
+}
+
+.background.csd.maximized headerbar:backdrop,
+.background.solid-csd.maximized headerbar:backdrop {
+	/* We remove all margins when the window is maximised */
+	margin: 0px;
+	padding-top: 1px;
+	border-radius: 0px;
+	border: 1px solid $wm_border;
+	border-bottom: 1px solid $headerbar_backdrop_bottom;
+	box-shadow: none;
+}
+
+.background.csd headerbar:backdrop image,
+.background.solid-csd headerbar:backdrop image {
+	color: $insensitive_fg_color;
+}
+
+@if $gtk-version == 3 {
+	.background.csd headerbar:backdrop > .horizontal.right,
+	.background.csd headerbar:backdrop > .horizontal.left,
+	.background.solid-csd headerbar:backdrop > .horizontal.right,
+	.background.solid-csd headerbar:backdrop > .horizontal.left {
+		padding-bottom: 1px;
+		border: 0;
+		background: none;
+	}
+} @else {
+	.background.csd headerbar:backdrop windowcontrols,
+	.background.solid-csd headerbar:backdrop windowcontrols {
+		padding-left: 4px;
+		padding-bottom: 1px;
+		border: 0;
+		background: none;
+	}
+}
+
+.background.csd headerbar button,
+.background.solid-csd headerbar button {
+	margin: 0 5px;
+	padding: 0;
+	border: 0;
+	outline: 0;
+	color: $theme_selected_fg_color;
+	background: none;
+	box-shadow: none;
+	min-width: 0px;
+	min-height: 0px;
+}
+
+.background.csd headerbar > .horizontal.right separator + button,
+.background.solid-csd headerbar > .horizontal.right separator + button,
+.background.csd headerbar > .horizontal.left:dir(rtl) separator + button,
+.background.solid-csd headerbar > .horizontal.left:dir(rtl) separator + button {
+	margin-left: -8px;
+}
+
+.background.csd headerbar button > image,
+.background.solid-csd headerbar button > image {
+	-gtk-icon-transform: initial;
+	background: initial;
+}
+
+.background.csd headerbar button:focus,
+.background.csd headerbar button:focus:hover,
+.background.csd headerbar button:active,
+.background.csd headerbar button:active:hover,
+.background.csd headerbar button:active:focus:hover,
+.background.csd headerbar button:hover,
+.background.csd headerbar button:disabled,
+.background.csd headerbar button:checked,
+.background.csd headerbar button:checked:hover,
+.background.csd headerbar button.toggle:checked,
+.background.csd headerbar button.toggle:checked:hover,
+.background.csd headerbar button.default,
+.background.solid-csd headerbar button:focus,
+.background.solid-csd headerbar button:focus:hover,
+.background.solid-csd headerbar button:active,
+.background.solid-csd headerbar button:active:hover,
+.background.solid-csd headerbar button:active:focus:hover,
+.background.solid-csd headerbar button:hover,
+.background.solid-csd headerbar button:disabled,
+.background.solid-csd headerbar button:checked,
+.background.solid-csd headerbar button:checked:hover,
+.background.solid-csd headerbar button.toggle:checked,
+.background.solid-csd headerbar button.toggle:checked:hover,
+.background.solid-csd headerbar button.default {
+	padding: 0;
+	border: 0;
+	outline: 0;
+	background: none;
+	box-shadow: none;
+}
+
+.background.csd headerbar button.minimize,
+.background.csd headerbar button.maximize,
+.background.csd headerbar button.close,
+.background.solid-csd headerbar button.minimize,
+.background.solid-csd headerbar button.maximize,
+.background.solid-csd headerbar button.close {
+	margin: if($gtk-version == 3, 0px -2px, 2px 1px -2px);
+	padding: 0px;
+	min-width: 18px;
+	min-height: 16px;
+}
+
+.background.csd headerbar button.minimize > image,
+.background.csd headerbar button.maximize > image,
+.background.csd headerbar button.close > image,
+.background.solid-csd headerbar button.minimize > image,
+.background.solid-csd headerbar button.maximize > image,
+.background.solid-csd headerbar button.close > image {
+	color: transparent;
+}
+
+// Active headerbar buttons
+.background.csd headerbar button.minimize,
+.background.solid-csd headerbar button.minimize {
+	background: headerbarButtonBackground(minimize, $headerbar_active_button, $headerbar_active_button_border, $headerbar-active-btn-bg);
+}
+
+.background.csd headerbar button.maximize,
+.background.solid-csd headerbar button.maximize {
+	background: headerbarButtonBackground(maximize, $headerbar_active_button, $headerbar_active_button_border, $headerbar-active-btn-bg);
+}
+
+.background.csd.maximized headerbar button.maximize,
+.background.solid-csd.maximized headerbar button.maximize {
+	background: headerbarButtonBackground(restore, $headerbar_active_button, $headerbar_active_button_border, $headerbar-active-btn-bg);
+}
+
+.background.csd headerbar button.close,
+.background.solid-csd headerbar button.close {
+	background: headerbarButtonBackground(close, $headerbar_active_button, $headerbar_active_button_border, $headerbar-active-btn-bg);
+}
+
+// Active headerbar buttons (hover)
+.background.csd headerbar button.minimize:hover,
+.background.solid-csd headerbar button.minimize:hover {
+	background: headerbarButtonBackground(minimize, $headerbar_active_button_hover, $headerbar_active_button_hover_border, $headerbar-active-btn-bg, $tint: $prelight_tint);
+}
+
+.background.csd headerbar button.maximize:hover,
+.background.solid-csd headerbar button.maximize:hover {
+	background: headerbarButtonBackground(maximize, $headerbar_active_button_hover, $headerbar_active_button_hover_border, $headerbar-active-btn-bg, $tint: $prelight_tint);
+}
+
+.background.csd.maximized headerbar button.maximize:hover,
+.background.solid-csd.maximized headerbar button.maximize:hover {
+	background: headerbarButtonBackground(restore, $headerbar_active_button_hover, $headerbar_active_button_hover_border, $headerbar-active-btn-bg, $tint: $prelight_tint);
+}
+
+.background.csd headerbar button.close:hover,
+.background.solid-csd headerbar button.close:hover {
+	background: headerbarButtonBackground(close, $headerbar_active_button_hover, $headerbar_active_button_hover_border, $headerbar-active-btn-bg, $tint: $prelight_tint);
+}
+
+// Active headerbar buttons (pressed)
+.background.csd headerbar button.minimize:active,
+.background.solid-csd headerbar button.minimize:active {
+	background: headerbarButtonBackground(minimize, $headerbar_active_button_active, $headerbar_active_button_active_border, $headerbar-active-btn-bg, $tint: $darken_tint);
+}
+
+.background.csd headerbar button.maximize:active,
+.background.solid-csd headerbar button.maximize:active {
+	background: headerbarButtonBackground(maximize, $headerbar_active_button_active, $headerbar_active_button_active_border, $headerbar-active-btn-bg, $tint: $darken_tint);
+}
+
+.background.csd.maximized headerbar button.maximize:active,
+.background.solid-csd.maximized headerbar button.maximize:active {
+	background: headerbarButtonBackground(restore, $headerbar_active_button_active, $headerbar_active_button_active_border, $headerbar-active-btn-bg, $tint: $darken_tint);
+}
+
+.background.csd headerbar button.close:active,
+.background.solid-csd headerbar button.close:active {
+	background: headerbarButtonBackground(close, $headerbar_active_button_active, $headerbar_active_button_active_border, $headerbar-active-btn-bg, $tint: $darken_tint);
+}
+
+// Backdrop headerbar buttons
+.background.csd headerbar:backdrop button.minimize,
+.background.solid-csd headerbar:backdrop button.minimize {
+	background: headerbarButtonBackground(minimize, $headerbar_backdrop_button, $headerbar_backdrop_button_border, $headerbar-backdrop-btn-bg, $has-shadow: false);
+}
+
+.background.csd headerbar:backdrop button.maximize,
+.background.solid-csd headerbar:backdrop button.maximize {
+	background: headerbarButtonBackground(maximize, $headerbar_backdrop_button, $headerbar_backdrop_button_border, $headerbar-backdrop-btn-bg, $has-shadow: false);
+}
+
+.background.csd.maximized headerbar:backdrop button.maximize,
+.background.solid-csd.maximized headerbar:backdrop button.maximize {
+	background: headerbarButtonBackground(restore, $headerbar_backdrop_button, $headerbar_backdrop_button_border, $headerbar-backdrop-btn-bg, $has-shadow: false);
+}
+
+.background.csd headerbar:backdrop button.close,
+.background.solid-csd headerbar:backdrop button.close {
+	background: headerbarButtonBackground(close, $headerbar_backdrop_button, $headerbar_backdrop_button_border, $headerbar-backdrop-btn-bg, $has-shadow: false);
+}
+
+// Backdrop headerbar buttons (hover)
+.background.csd headerbar:backdrop button.minimize:hover,
+.background.solid-csd headerbar:backdrop button.minimize:hover {
+	background: headerbarButtonBackground(minimize, $headerbar_active_button_hover, $headerbar_active_button_hover_border, $headerbar-backdrop-btn-bg, $has-shadow: false, $tint: $prelight_tint);
+}
+
+.background.csd headerbar:backdrop button.maximize:hover,
+.background.solid-csd headerbar:backdrop button.maximize:hover {
+	background: headerbarButtonBackground(maximize, $headerbar_active_button_hover, $headerbar_active_button_hover_border, $headerbar-backdrop-btn-bg, $has-shadow: false, $tint: $prelight_tint);
+}
+
+.background.csd.maximized headerbar:backdrop button.maximize:hover,
+.background.solid-csd.maximized headerbar:backdrop button.maximize:hover {
+	background: headerbarButtonBackground(restore, $headerbar_active_button_hover, $headerbar_active_button_hover_border, $headerbar-backdrop-btn-bg, $has-shadow: false, $tint: $prelight_tint);
+}
+
+.background.csd headerbar:backdrop button.close:hover,
+.background.solid-csd headerbar:backdrop button.close:hover {
+	background: headerbarButtonBackground(close, $headerbar_active_button_hover, $headerbar_active_button_hover_border, $headerbar-backdrop-btn-bg, $has-shadow: false, $tint: $prelight_tint);
+}
+
+/*******************************************/
+/* OSD */
+/*******************************************/
+
+.background.osd {
+	background: $theme_bg_color;
+	border: 1px solid $border_color;
+	box-shadow: inset -1px -1px $box_shadow_dark_color, inset 1px 1px $box_shadow_light_color;
+}
+
+overlay.osd {
+	background: transparent;
+}
+
+.osd .trough {
+	background-color: $trough_bg_color;
+	border: 1px solid $border_color;
+	box-shadow: none;
+}
+
+.osd *:selected {
+	/* OSDs presumably are always in the foreground, so we make all selected OSD
+	   elements have the same properties as selected items that are in focus */
+	background-color: $theme_selected_bg_color;
+	color: $theme_selected_fg_color;
+}
+
+/*******************************************/
+/* Tooltips */
+/*******************************************/
+
+tooltip,
+tooltip.background,
+.tooltip,
+.tooltip.background {
+	padding: 4px;
+	border-style: solid;
+	border-width: 1px;
+	border-color: $theme_tooltip_border_color;
+	background-color: $theme_tooltip_bg_color;
+	color: $theme_tooltip_fg_color;
+	text-shadow: none;
+}
+
+tooltip *,
+.tooltip * {
+	text-shadow: none;
+}
+
+/**********************************************/
+/* Spinner */
+/**********************************************/
+
+@keyframes spin {
+	to { -gtk-icon-transform: rotate(1turn); }
+}
+
+spinner {
+	background: none;
+	background-color: transparent;
+	opacity: 0;
+	-gtk-icon-source: -gtk-icontheme("process-working-symbolic");
+}
+
+spinner:checked {
+	opacity: 1;
+	animation: spin 1s steps(12, end) infinite;
+}
+
+spinner:checked:disabled {
+	opacity: 0.5;
+}
+
+button spinner:checked {
+	color: $theme_fg_color;
+}
+
+/**********************************************/
+/* Button */
+/**********************************************/
+
+button {
+	background-color: $theme_bg_color;
+	padding: 4px;
+	border: 1px solid $darker_border_color;
+	box-shadow: inset -1px -1px $box_shadow_dark_color, inset 1px 1px $box_shadow_light_color;
+}
+
+button.default {
+	border: 1px solid #000;
+}
+
+@if $gtk-version == 4 {
+	button:focus {
+		outline: 1px dotted $outline_color;
+		outline-offset: -4px;
+	}
+}
+
+button.flat, .appmenu, .minimize, .maximize, .close {
+	background-color: transparent;
+	border: 1px solid transparent;
+	box-shadow: none;
+}
+
+button:checked, button:active, button:active:focus {
+	background-color: $darker_color;
+	border: 1px solid $darker_border_color;
+	box-shadow: inset 1px 1px $box_shadow_dark_color, inset -1px -1px $box_shadow_light_color;
+}
+
+button:hover:not(:active) {
+	background-color: $prelight_color;
+	border: 1px solid $darker_border_color;
+	box-shadow: inset -1px -1px $box_shadow_dark_color, inset 1px 1px $box_shadow_light_color;
+}
+
+button:checked:hover, button:active:hover {
+	box-shadow: inset 1px 1px $box_shadow_dark_color, inset -1px -1px $box_shadow_light_color;
+}
+
+button:disabled, spinbutton:disabled {
+	@if $gtk-version == 4 {
+		color: $insensitive_fg_color;
+	}
+	background-color: $insensitive_bg_color;
+	-gtk-icon-effect: dim;
+}
+
+@if $gtk-version == 3 {
+	button:disabled {
+		color: $insensitive_fg_color;
+	}
+
+	spinbutton:disabled {
+		color: $entry_disabled_text;
+		text-shadow: none;
+	}
+}
+
+button.flat:disabled, .titlebutton:disabled {
+	background-color: $theme_bg_color;
+	border: 1px solid transparent;
+	box-shadow: none;
+}
+
+button:active label {
+	color: $theme_text_color;
+}
+
+button.link label {
+	color: $link_color;
+	text-decoration: underline;
+}
+
+button.link:visited label {
+	color: $link_visited_color;
+}
+
+button.flat.link:disabled label {
+	color: $insensitive_fg_color;
+}
+
+toolbar .image-button {
+	min-width: 24px;
+	min-height: 24px;
+}
+
+@if $gtk-version == 3 {
+	spinbutton > entry ~ button {
+		margin-left: -1px;
+	}
+} @else {
+	box.toolbar button:focus,
+	box.primary-toolbar button:focus {
+		outline: 0;
+	}
+
+	box.toolbar button:not(.toggle):not(:hover),
+	box.toolbar button.toggle:not(:checked):not(:hover),
+	box.primary-toolbar button:not(.toggle):not(:hover),
+	box.primary-toolbar button.toggle:not(:checked):not(:hover) {
+		/* make toolbar buttons flat */
+		border-color: transparent;
+		background: none;
+		box-shadow: none;
+	}
+
+	spinbutton > text ~ button {
+		margin-left: -1px;
+	}
+}
+
+/**********************************************/
+/* Menu, menuitem, popover */
+/**********************************************/
+
+menubar {
+	padding: 1px 1px 0 1px;
+	border-bottom: 1px solid $trough_bg_color;
+}
+
+@if $gtk-version == 3 {
+	menu, popover {
+		background-color: $theme_bg_color;
+		border: 1px solid $border_color;
+	}
+
+	menu {
+		box-shadow: inset -1px -1px $box_shadow_dark_color, inset 1px 1px $box_shadow_light_color;
+		padding: 4px 3px;
+	}
+
+	menuitem, popover modelbutton {
+		padding: 3px 5px 3px 6px;
+		border: 1px solid transparent;
+	}
+
+	menubar > menuitem {
+		padding: 3px 7px;
+	}
+
+	menuitem:hover, popover modelbutton:hover {
+		color: $theme_selected_fg_color;
+		border: 1px solid $menuitem_border_color;
+		box-shadow: inset -1px -1px $menuitem_dark_color, inset 1px 1px $menuitem_light_color;
+		background: linear-gradient(
+			to bottom,
+			$menuitem_top_color 1px,
+			$menuitem_bottom_color
+		) border-box;
+	}
+
+	menuitem:hover > *, menuitem:hover > * > *, menuitem:hover > * > * > *, popover modelbutton:hover label {
+		color: $theme_selected_fg_color;
+	}
+} @else {
+	menu, popover {
+		border: 1px solid $border_color;
+		padding: 0px;
+	}
+
+	popover.menu scrolledwindow,
+	popover.menu viewport {
+		border: 0;
+	}
+
+	popover.menu viewport {
+		padding: 3px 2px;
+		box-shadow: inset -1px -1px $box_shadow_dark_color, inset 1px 1px $box_shadow_light_color;
+	}
+
+	/* Set menu item padding */
+	item, popover modelbutton {
+		padding: 3px 5px 3px 0px;
+		border: 1px solid transparent;
+	}
+
+	menubar > item {
+		padding: 3px 7px;
+	}
+
+	item:selected,
+	item:hover,
+	popover modelbutton:selected,
+	popover modelbutton:hover {
+		color: $theme_selected_fg_color;
+		border: 1px solid $menuitem_border_color;
+		box-shadow: inset -1px -1px $menuitem_dark_color, inset 1px 1px $menuitem_light_color;
+		background: linear-gradient(
+			to bottom,
+			$menuitem_top_color 1px,
+			$menuitem_bottom_color
+		) border-box;
+	}
+
+	popover modelbutton > box {
+		min-width: 24px; /* Stops the menu items from being bunched up */
+	}
+
+	/* Set margin of menu item labels */
+	popover modelbutton > label {
+		margin: 0 25px 0 6px;
+	}
+
+	/* Set margin of menu item images */
+	popover modelbutton > image {
+		margin: 0 0 0 -16px;
+	}
+
+	/* offset contents of menu items */
+	popover modelbutton > *:first-child {
+		margin: 0 0 0 -3px;
+	}
+
+	popover modelbutton > label:dir(rtl) {
+		margin: 0 0 0 25px;
+	}
+
+	/* Set menu item label colors */
+	item:hover > *,
+	item:selected > *,
+	popover modelbutton:hover > *,
+	popover modelbutton:selected > *,
+	combobox popover modelbutton.flat:hover cellview,
+	combobox popover modelbutton.flat:selected cellview {
+		color: $theme_selected_fg_color;
+	}
+}
+
+/**********************************************/
+/* Toolbar */
+/**********************************************/
+
+@if $gtk-version == 3 {
+	toolbar {
+		padding: 0 1px;
+		border-top: 1px solid $light_border_color;
+		border-bottom: 1px solid $trough_bg_color;
+		background-color: $theme_bg_color;
+	}
+} @else {
+	box.toolbar image,
+	box.primary-toolbar image {
+		-gtk-icon-size: 24px;
+	}
+
+	box.toolbar,
+	box.primary-toolbar {
+		padding: 0 1px;
+		border-top: 1px solid $light_border_color;
+		border-bottom: 1px solid $trough_bg_color;
+		background-color: $theme_bg_color;
+	}
+}
+
+/**********************************************/
+/* Scale */
+/**********************************************/
+
+@if $gtk-version == 3 {
+	scale * {
+		outline: 0;
+	}
+
+	scale contents {
+		border: 1px dotted transparent;
+	}
+
+	scale.vertical contents {
+		padding-top: 1px;
+		padding-bottom: 1px;
+	}
+
+	scale.horizontal contents {
+		padding-left: 1px;
+		padding-right: 1px;
+	}
+
+	scale:focus contents {
+		border-color: $outline_color;
+	}
+}
+
+scale trough {
+	margin: 1px;
+	background-color: $trough_bg_color;
+	border: 1px solid $border_color;
+	box-shadow: inset 1px 1px $trough_box_shadow_color;
+}
+
+scale.horizontal trough {
+	@if $gtk-version == 3 {
+		padding-left: 14px;
+		padding-right: 14px;
+		margin: 6px 0;
+	} @else {
+		padding-left: 0px;
+		padding-right: 0px;
+		margin: 7px 10px;
+	}
+}
+
+scale.vertical trough {
+	@if $gtk-version == 3 {
+		padding-top: 14px;
+		padding-bottom: 14px;
+		margin: 0 7px;
+	} @else {
+		padding-top: 0px;
+		padding-bottom: 0px;
+		margin: 10px 7px;
+	}
+}
+
+scale marks indicator {
+	@if $gtk-version == 3 {
+		color: $box_shadow_dark_color;
+	} @else {
+		background-color: $box_shadow_dark_color;
+	}
+}
+
+/* this makes marks visible */
+scale.horizontal indicator,
+scale.horizontal.fine-tune indicator {
+	min-height: 7px;
+	min-width: 1px;
+}
+
+scale.vertical indicator,
+scale.vertical.fine-tune indicator {
+	min-height: 1px;
+	min-width: 7px;
+}
+
+@if $gtk-version == 4 {
+	/* Add margin for indicators, needed in GTK 4 */
+	scale.vertical.marks-before marks.top indicator {
+		margin: 12px 8px 12px -8px;
+	}
+
+	scale.vertical.marks-after marks.bottom indicator {
+		margin: 12px -8px 12px 8px;
+	}
+
+	scale.horizontal.marks-before marks.top indicator {
+		margin: 1px 0 1px 1px;
+	}
+
+	scale.horizontal.marks-after marks.bottom indicator {
+		margin: 1px 0 1px 1px;
+	}
+}
+
+scale.horizontal slider {
+	min-width: 31px;
+	min-height: 15px;
+	margin: -6px 0;
+	background: scaleSliderBackground(horizontal, $theme_bg_color);
+}
+
+scale.horizontal slider:active,
+scale.horizontal slider:active:focus,
+scale.horizontal slider:hover {
+	background: scaleSliderBackground(horizontal, $prelight_color);
+}
+
+scale.horizontal slider:disabled {
+	background: scaleSliderBackground(horizontal, $insensitive_bg_color);
+}
+
+scale.vertical slider {
+	min-width: 15px;
+	min-height: 31px;
+	margin: 0 -6px;
+	background: scaleSliderBackground(vertical, $theme_bg_color);
+}
+
+scale.vertical slider:active,
+scale.vertical slider:active:focus,
+scale.vertical slider:hover {
+	background: scaleSliderBackground(vertical, $prelight_color);
+}
+
+scale.vertical slider:disabled {
+	background: scaleSliderBackground(vertical, $insensitive_bg_color);
+}
+
+/**********************************************/
+/* Progressbar, levelbar */
+/**********************************************/
+
+progressbar trough, levelbar.continuous trough {
+	background-color: $trough_bg_color;
+	box-shadow: inset 1px 1px $border_color, inset -1px -1px $border_color;
+}
+
+levelbar.discrete trough {
+	background-color: $trough_bg_color;
+	border: 1px solid $border_color;
+}
+
+progressbar.vertical trough {
+	padding: 0px 1px;
+}
+
+progressbar.horizontal trough {
+	padding: 1px 0px;
+}
+
+progressbar.vertical trough, progressbar.vertical progress {
+	min-width: 18px;
+}
+
+progressbar.horizontal trough, progressbar.horizontal progress {
+	min-height: 18px;
+}
+
+levelbar.continuous.vertical trough {
+	min-width: 10px;
+}
+
+levelbar.continuous.horizontal trough {
+	min-height: 10px;
+}
+
+levelbar.discrete.vertical trough {
+	min-width: 8px;
+}
+
+levelbar.discrete.horizontal trough {
+	min-height: 8px;
+}
+
+levelbar.discrete block {
+	border: 1px solid $border_color;
+	background-color: $trough_bg_color;
+	margin: -1px;
+}
+
+progressbar.vertical progress,
+levelbar.vertical block.filled {
+	border: 1px solid $progressbar_border_color;
+	box-shadow: inset -1px -1px $progressbar_dark_color, inset 1px 1px $progressbar_light_color;
+	background: linear-gradient(
+		to right,
+		$progressbar_top_color 2px, /* The gradient starts from here to account for the border */
+		$progressbar_bottom_color calc(100% - 0.75px) /* The gradient ends 0.75 pixels from the bottom */
+	);
+}
+
+progressbar.horizontal progress,
+levelbar.horizontal block.filled,
+.osd .progressbar,
+.osd progressbar {
+	border: 1px solid $progressbar_border_color;
+	box-shadow: inset -1px -1px $progressbar_dark_color, inset 1px 1px $progressbar_light_color;
+	background: linear-gradient(
+		to bottom,
+		$progressbar_top_color 2px, /* The gradient starts from here to account for the border */
+		$progressbar_bottom_color calc(100% - 0.75px) /* The gradient ends 0.75 pixels from the bottom */
+	);
+}
+
+/**********************************************/
+/* Scrollbar trough */
+/**********************************************/
+
+scrollbar trough {
+	background-color: $trough_bg_color;
+	border: 1px solid $border_color;
+}
+
+@if $gtk-version == 3 {
+	scrollbar.vertical trough {
+		border-top: 0;
+		border-bottom: 0;
+	}
+
+	scrollbar.horizontal trough {
+		border-left: 0;
+		border-right: 0;
+	}
+}
+
+/**********************************************/
+/* Scrollbar slider */
+/**********************************************/
+
+$scrollbar-grab-shift: if($gtk-version == 4, -1px, 0px);
+
+scrollbar slider {
+	background-color: $theme_bg_color;
+	margin: -1px;
+	border: 1px solid $darker_border_color;
+	box-shadow: inset -1px -1px $box_shadow_dark_color, inset 1px 1px $box_shadow_light_color;
+	padding: 1px;
+}
+
+scrollbar slider:hover {
+	background-color: $prelight_color;
+}
+
+scrollbar.vertical slider {
+	min-width: 11px;
+	min-height: 26px;
+	background: scrollbarSliderBackground(vertical, $theme_bg_color, $scrollbar-grab-shift);
+}
+
+scrollbar.vertical slider:hover {
+	background: scrollbarSliderBackground(vertical, $prelight_color, $scrollbar-grab-shift);
+}
+
+scrollbar.horizontal slider {
+	min-width: 26px;
+	min-height: 11px;
+	background: scrollbarSliderBackground(horizontal, $theme_bg_color, $scrollbar-grab-shift);
+}
+
+scrollbar.horizontal slider:hover {
+	background: scrollbarSliderBackground(horizontal, $prelight_color, $scrollbar-grab-shift);
+}
+
+@if $gtk-version == 3 {
+	/**********************************************/
+	/* Scrollbar button */
+	/**********************************************/
+
+	scrollbar button {
+		padding: 2px;
+		min-width: 9px;
+		min-height: 9px;
+		-gtk-icon-source: none;
+	}
+
+	scrollbar.vertical button.up {
+		background: smallArrow(up, $button_icon_color), $theme_bg_color;
+	}
+
+	scrollbar.vertical button.up:hover {
+		background: smallArrow(up, $button_icon_hover_color), $prelight_color;
+	}
+
+	scrollbar.vertical button.up:active {
+		background: smallArrow(up, $button_icon_hover_color), $darker_color;
+	}
+
+	scrollbar.vertical button.up:disabled {
+		background: smallArrow(up, $button_icon_disabled_color, $shadow: $button_icon_shadow_color), $insensitive_bg_color;
+	}
+
+	scrollbar.vertical button.down {
+		background: smallArrow(down, $button_icon_color), $theme_bg_color;
+	}
+
+	scrollbar.vertical button.down:hover {
+		background: smallArrow(down, $button_icon_hover_color), $prelight_color;
+	}
+
+	scrollbar.vertical button.down:active {
+		background: smallArrow(down, $button_icon_hover_color), $darker_color;
+	}
+
+	scrollbar.vertical button.down:disabled {
+		background: smallArrow(down, $button_icon_disabled_color, $shadow: $button_icon_shadow_color), $insensitive_bg_color;
+	}
+
+	scrollbar.horizontal button.up {
+		background: smallArrow(left, $button_icon_color), $theme_bg_color;
+	}
+
+	scrollbar.horizontal button.up:hover {
+		background: smallArrow(left, $button_icon_hover_color), $prelight_color;
+	}
+
+	scrollbar.horizontal button.up:active {
+		background: smallArrow(left, $button_icon_hover_color), $darker_color;
+	}
+
+	scrollbar.horizontal button.up:disabled {
+		background: smallArrow(left, $button_icon_disabled_color, $shadow: $button_icon_shadow_color), $insensitive_bg_color;
+	}
+
+	scrollbar.horizontal button.down {
+		background: smallArrow(right, $button_icon_color), $theme_bg_color;
+	}
+
+	scrollbar.horizontal button.down:hover {
+		background: smallArrow(right, $button_icon_hover_color), $prelight_color;
+	}
+
+	scrollbar.horizontal button.down:active {
+		background: smallArrow(right, $button_icon_hover_color), $darker_color;
+	}
+
+	scrollbar.horizontal button.down:disabled {
+		background: smallArrow(right, $button_icon_disabled_color, $shadow: $button_icon_shadow_color), $insensitive_bg_color;
+	}
+}
+
+/**********************************************/
+/* Scrollbar position */
+/**********************************************/
+
+@if $gtk-version == 3 {
+	scrolledwindow scrollbar.horizontal {
+		margin: 0px -1px -1px -1px;
+	}
+
+	scrolledwindow scrollbar.vertical {
+		margin: -1px -1px -1px 0px;
+	}
+
+	scrolledwindow scrollbar.vertical:dir(rtl) {
+		margin: -1px 0px -1px -1px;
+	}
+
+	treeview ~ scrollbar.horizontal,
+	textview ~ scrollbar.horizontal,
+	iconview ~ scrollbar.horizontal {
+		margin: -3px -1px -1px -1px;
+	}
+
+	treeview ~ scrollbar.vertical,
+	textview ~ scrollbar.vertical,
+	iconview ~ scrollbar.vertical {
+		margin: -1px -1px -1px -3px;
+	}
+
+	treeview ~ scrollbar.vertical:dir(rtl),
+	textview ~ scrollbar.vertical:dir(rtl),
+	iconview ~ scrollbar.vertical:dir(rtl) {
+		margin: -1px -3px -1px -1px;
+	}
+} @else {
+	scrolledwindow scrollbar.horizontal {
+		margin: 0px 0px -1px -1px;
+	}
+
+	scrolledwindow scrollbar.vertical:dir(rtl),
+	scrolledwindow scrollbar.vertical {
+		margin: -1px -1px -1px -1px;
+	}
+}
+
+/**********************************************/
+/* Entry */
+/**********************************************/
+
+@if $gtk-version == 3 {
+	entry {
+		background-color: $theme_base_color;
+		padding: 3px;
+		border: 1px solid $border_color;
+		box-shadow: inset 1px 1px $entry_shadow_color;
+	}
+
+	entry:disabled {
+		background-color: $insensitive_base_color;
+		color: $entry_disabled_text;
+		text-shadow: none;
+	}
+} @else {
+	entry,
+	spinbutton text {
+		background-color: $theme_base_color;
+		padding: 3px;
+		border: 1px solid $border_color;
+		box-shadow: inset 1px 1px $entry_shadow_color;
+	}
+
+	entry:disabled,
+	entry text:disabled,
+	spinbutton text:disabled {
+		background-color: $insensitive_base_color;
+		color: $entry_disabled_text;
+		text-shadow: none;
+	}
+}
+
+toolbar entry {
+	margin: 3px;
+}
+
+@if $gtk-version == 3 {
+	entry > image.left {
+		margin-right: 4px;
+	}
+
+	entry > image.right {
+		margin-left: 4px;
+	}
+} @else {
+	entry image.left {
+		margin: -1px 0 -1px;
+	}
+
+	entry image.right {
+		margin: -1px 0 -1px;
+	}
+
+	entry image + text {
+		margin-left: 4px;
+	}
+
+	entry image ~ text {
+		margin-right: 4px;
+	}
+}
+
+/**********************************************/
+/* Scrolledwindow */
+/**********************************************/
+
+scrolledwindow {
+	border: 1px solid $border_color;
+}
+
+junction {
+	background-color: $theme_bg_color;
+}
+
+/* fix geany */
+stack > scrolledwindow {
+	border: none;
+}
+
+/* fix nautilus */
+overlay > scrolledwindow {
+	background-color: $theme_base_color;
+}
+
+/**********************************************/
+/* Placessidebar (filechooser and nautilus) */
+/**********************************************/
+
+placessidebar {
+	border: 1px solid $border_color;
+}
+
+/**********************************************/
+/* Notebook, tab */
+/**********************************************/
+
+notebook scrolledwindow.frame {
+	margin-top: -1px;
+	border: 1px solid $medium_border_color;
+}
+
+notebook.frame > stack {
+	background-color: $theme_bg_color;
+	border: 1px solid $darker_border_color;
+	box-shadow: inset -1px -1px $box_shadow_dark_color, inset 1px 1px $box_shadow_light_color;
+	padding: 1px;
+}
+
+/* Tabs */
+notebook tab {
+	background-color: $darker_color;
+	padding: 3px 3px;
+	border: 1px solid $darker_border_color;
+}
+
+notebook tab:checked {
+	background-color: $theme_bg_color;
+}
+
+@if $gtk-version == 4 {
+	notebook:focus tab:checked {
+		outline: 1px dotted $outline_color;
+		outline-offset: -4px;
+	}
+}
+
+notebook tab button {
+	padding: 0;
+}
+
+notebook tab label {
+	margin: 0 1px;
+}
+
+notebook tab image {
+	margin: 0 2px;
+}
+
+notebook tab image + label {
+	margin: 0 -2px;
+}
+
+notebook tab button image {
+	margin: 0;
+}
+
+/***** Top tabs *****/
+
+notebook > header.top {
+	padding: 1px 0 0 1px;
+}
+
+@if $gtk-version == 3 {
+	notebook.frame > header.top {
+		margin-bottom: -1px;
+	}
+} @else {
+	notebook.frame > header.top + stack {
+		border-top: 0;
+		padding-top: 0;
+		box-shadow: inset -1px -1px $box_shadow_dark_color, inset 1px 0px $box_shadow_light_color;
+	}
+
+	notebook.frame > header.top {
+		padding-bottom: 2px;
+		background:
+			drawHLine($darker_border_color, 0, unquote("calc(100% - 1px)"), 100%),
+			drawPoint($darker_border_color, 0, 100%),
+			drawPoint($darker_border_color, 100%, 100%),
+			drawHLine($box_shadow_light_color, 1px, 100%, unquote("calc(100% - 2px)"));
+	}
+}
+
+notebook > header.top tab {
+	margin-left: -1px;
+	box-shadow: inset 0 1px $box_shadow_light_color, inset -1px 0 $box_shadow_dark_color;
+	padding: 3px 3px 3px 2px;
+}
+
+@if $gtk-version == 4 {
+	notebook.frame > header.top tab {
+		border-bottom: 0;
+	}
+}
+
+notebook > header.top tab ~ tab:checked {
+	margin-left: -2px;
+	padding-left: 3px;
+}
+
+notebook > header.top tab:first-child,
+notebook > header.top arrow + tab {
+	padding: 3px;
+	box-shadow: inset 1px 1px $box_shadow_light_color, inset -1px 0 $box_shadow_dark_color;
+}
+
+notebook:not(.frame) > header.top tab:checked {
+	border-bottom: 0px;
+	margin-top: -1px;
+	box-shadow: inset 1px 1px $box_shadow_light_color, inset -1px 0 $box_shadow_dark_color;
+}
+
+notebook.frame > header.top tab:checked {
+	margin-top: -1px;
+	margin-bottom: if($gtk-version == 3, -1px, -2px);
+	box-shadow: none;
+	border: 1px solid $darker_border_color;
+	border-image: linear-gradient(
+		to bottom,
+		$darker_border_color calc(100% - 1px), /* The gradient starts from here to account for the border */
+		transparent calc(100% - 1px) /* The gradient ends 1 pixels from the bottom */
+	) 1;
+	background:
+		drawRect($box_shadow_light_color, 0, 0, 2px, 100%, border-box),
+		drawHLine($box_shadow_light_color, 0, 0, unquote("calc(100% - 1px)")),
+		drawPoint($box_shadow_light_color, 100%, 100%, border-box),
+		drawVLine($box_shadow_dark_color, unquote("calc(100% - 1px)"), 0, 100%, border-box),
+		$theme_bg_color;
+}
+
+notebook.frame > header.top tab:first-child:checked {
+	background:
+		drawPoint($darker_border_color, 0, 100%, border-box),
+		drawVLine($box_shadow_light_color, 1px, 0, 100%, border-box),
+		drawHLine($box_shadow_light_color, 0, 0, unquote("calc(100% - 1px)")),
+		drawPoint($box_shadow_light_color, 100%, 100%, border-box),
+		drawVLine($box_shadow_dark_color, unquote("calc(100% - 1px)"), 0, 100%, border-box),
+		$theme_bg_color;
+}
+
+/***** Bottom tabs *****/
+
+notebook > header.bottom {
+	padding: 0 0 1px 1px;
+}
+
+notebook.frame > header.bottom {
+	margin-top: 0;
+}
+
+notebook > header.bottom tab {
+	margin-left: -1px;
+	border-top: 0;
+	box-shadow: inset -1px -1px $box_shadow_dark_color;
+	padding: 3px 3px 3px 2px;
+}
+
+notebook > header.bottom tab ~ tab:checked {
+	margin-left: -2px;
+	padding-left: 3px;
+}
+
+notebook > header.bottom tab:first-child,
+notebook > header.bottom arrow + tab {
+	padding: 3px;
+	box-shadow: inset -1px -1px $box_shadow_dark_color, inset 1px 0 $box_shadow_light_color;
+}
+
+notebook:not(.frame) > header.bottom tab:checked {
+	border-top: 0;
+	margin-bottom: -1px;
+	box-shadow: inset -1px -1px $box_shadow_dark_color, inset 1px 0 $box_shadow_light_color;
+}
+
+notebook.frame > header.bottom tab:checked {
+	border-top: 0;
+	margin-bottom: -1px;
+	margin-top: -2px;
+	box-shadow: none;
+	border: 1px solid $darker_border_color;
+	border-image: linear-gradient(
+		to top,
+		$darker_border_color calc(100% - 1px), /* The gradient starts from here to account for the border */
+		transparent calc(100% - 1px) /* The gradient ends 1 pixels from the bottom */
+	) 1;
+	background:
+		drawVLine($box_shadow_light_color, 1px, 0, 100%, border-box),
+		drawHLine($box_shadow_dark_color, 100%, 100%, unquote("calc(100% - 1px)")),
+		drawPoint($box_shadow_dark_color, 0, 0, border-box),
+		drawRect($box_shadow_dark_color, 100%, 0, 2px, 100%, border-box),
+		$theme_bg_color;
+}
+
+notebook.frame > header.bottom tab:first-child:checked {
+	background:
+		drawPoint($darker_border_color, 0, 0, border-box),
+		drawVLine($box_shadow_light_color, 1px, 0, 100%, border-box),
+		drawHLine($box_shadow_dark_color, 100%, 100%, unquote("calc(100% - 1px)")),
+		drawRect($box_shadow_dark_color, 100%, 0, 2px, 100%, border-box),
+		$theme_bg_color;
+}
+
+/***** Left tabs *****/
+
+notebook > header.left {
+	padding: 1px 0 0 1px;
+}
+
+@if $gtk-version == 3 {
+	notebook.frame > header.left {
+		margin-right: -1px;
+	}
+} @else {
+	notebook.frame > header.left + stack {
+		border-left: 0;
+		padding-left: 0;
+		box-shadow: inset -1px -1px $box_shadow_dark_color, inset 0 1px $box_shadow_light_color;
+	}
+
+	notebook.frame > header.left {
+		padding-right: 2px;
+		background:
+			drawVLine($darker_border_color, unquote("calc(100% - 1px)"), 0, 100%),
+			drawPoint($darker_border_color, 100%, 0),
+			drawPoint($darker_border_color, 100%, 100%),
+			drawVLine($box_shadow_light_color, 100%, 1px, unquote("calc(100% - 2px)"));
+	}
+}
+
+notebook > header.left tab {
+	margin-top: -1px;
+	box-shadow: inset 1px 0 $box_shadow_light_color, inset 0 -1px $box_shadow_dark_color;
+	padding: 3px 3px 4px 3px;
+}
+
+@if $gtk-version == 4 {
+	notebook.frame > header.left tab {
+		border-right: 0;
+	}
+}
+
+notebook > header.left tab ~ tab:checked {
+	margin-top: -2px;
+	padding-top: 4px;
+}
+
+notebook > header.left tab:first-child,
+notebook > header.left arrow + tab {
+	padding: 4px 3px;
+	box-shadow: inset 1px 1px $box_shadow_light_color, inset 0 -1px $box_shadow_dark_color;
+}
+
+notebook:not(.frame) > header.left tab:checked {
+	border-right: 0;
+	margin-left: -1px;
+	box-shadow: inset 1px 1px $box_shadow_light_color, inset 0 -1px $box_shadow_dark_color;
+}
+
+notebook.frame > header.left tab:checked {
+	border-right: 0;
+	margin-left: -1px;
+	margin-right: if($gtk-version == 3, -1px, -2px);
+	box-shadow: none;
+	border: 1px solid $darker_border_color;
+	border-image: linear-gradient(
+		to right,
+		$darker_border_color calc(100% - 1px), /* The gradient starts from here to account for the border */
+		transparent calc(100% - 1px) /* The gradient ends 1 pixels from the bottom */
+	) 1;
+	background:
+		drawRect($box_shadow_light_color, 0, 0, 100%, 2px, border-box),
+		drawVLine($box_shadow_light_color, 0, 0, unquote("calc(100% - 1px)")),
+		drawPoint($box_shadow_light_color, 100%, 100%, border-box),
+		drawHLine($box_shadow_dark_color, 0, unquote("calc(100% - 1px)"), 100%, border-box),
+		$theme_bg_color;
+}
+
+notebook.frame > header.left tab:first-child:checked {
+	background:
+		drawPoint($darker_border_color, 100%, 0, border-box),
+		drawHLine($box_shadow_light_color, 0, 1px, 100%, border-box),
+		drawVLine($box_shadow_light_color, 0, 0, unquote("calc(100% - 1px)")),
+		drawPoint($box_shadow_light_color, 100%, 100%, border-box),
+		drawHLine($box_shadow_dark_color, 0, unquote("calc(100% - 1px)"), 100%, border-box),
+		$theme_bg_color;
+}
+
+/***** Right tabs *****/
+
+notebook > header.right {
+	padding: 1px 1px 0 0;
+}
+
+notebook.frame > header.right {
+	margin-left: -1px;
+}
+
+notebook > header.right tab {
+	margin-top: -1px;
+	box-shadow: inset -1px -1px $box_shadow_dark_color;
+	padding: 3px 3px 4px 3px;
+}
+
+notebook > header.right tab ~ tab:checked {
+	margin-top: -2px;
+	padding-top: 4px;
+}
+
+notebook > header.right tab:first-child,
+notebook > header.right arrow + tab {
+	padding: 4px 3px;
+	box-shadow: inset -1px -1px $box_shadow_dark_color, inset 0 1px $box_shadow_light_color;
+}
+
+notebook:not(.frame) > header.right tab:checked {
+	border-left: 0;
+	margin-right: -1px;
+	box-shadow: inset -1px -1px $box_shadow_dark_color, inset 0 1px $box_shadow_light_color;
+}
+
+notebook.frame > header.right tab:checked {
+	border-left: 0;
+	margin-right: -1px;
+	margin-left: -2px;
+	box-shadow: none;
+	border: 1px solid $darker_border_color;
+	border-image: linear-gradient(
+		to left,
+		$darker_border_color calc(100% - 2px), /* The gradient starts from here to account for the border */
+		transparent calc(100% - 2px) /* The gradient ends 2 pixels from the bottom */
+	) 1;
+	background:
+		drawHLine($box_shadow_light_color, 1px, 1px, unquote("calc(100% - 1px)"), border-box),
+		drawVLine($box_shadow_dark_color, 100%, 100%, 100%),
+		drawPoint($box_shadow_dark_color, 1px, 0, border-box),
+		drawRect($box_shadow_dark_color, 1px, 100%, unquote("calc(100% - 1px)"), 2px, border-box),
+		$theme_bg_color;
+}
+
+notebook.frame > header.right tab:first-child:checked {
+	background:
+		drawHLine($darker_border_color, 0, 0, 2px, border-box),
+		drawHLine($box_shadow_light_color, 0, 1px, 100%, border-box),
+		drawVLine($box_shadow_dark_color, 100%, 100%, 100%),
+		drawRect($box_shadow_dark_color, 1px, 100%, unquote("calc(100% - 1px)"), 2px, border-box),
+		$theme_bg_color;
+}
+
+/**********************************************/
+/* Frame */
+/**********************************************/
+
+@if $gtk-version == 3 {
+	frame > border {
+		border: 1px solid $medium_border_color;
+	}
+
+	frame > border.flat {
+		border: 1px transparent;
+	}
+
+	frame > label {
+		padding: 0 5px;
+		color: $darker_border_color;
+	}
+
+	frame.border-inset > border {
+		padding: 1px;
+		border: 1px solid $border_color;
+		box-shadow: inset 0 0 1px 1px $frame_shadow_color, inset -1px -1px 0 0 $frame_light_color;
+	}
+
+	frame.border-outset > border {
+		padding: 1px;
+		border: 1px solid $border_color;
+		box-shadow: inset 0 0 1px 1px $frame_shadow_color, inset 1px 1px 0 0 $frame_light_color;
+	}
+
+	frame.border-groove,
+	frame.border-ridge {
+		padding: 0 1px 1px 0;
+	}
+
+	frame.border-groove > border,
+	frame.border-ridge > border {
+		padding: 1px 0 0 1px;
+	}
+
+	frame.border-groove > border {
+		border: 1px solid $trough_bg_color;
+		box-shadow:
+			inset 1px 1px $frame_groove_color,
+			1px 1px $frame_groove_color,
+			0 1px $frame_groove_color,
+			1px 0 $frame_groove_color;
+	}
+
+	frame.border-ridge > border {
+		border: 1px solid $frame_groove_color;
+		box-shadow:
+			inset 1px 1px $trough_bg_color,
+			1px 1px $trough_bg_color,
+			0 1px $trough_bg_color,
+			1px 0 $trough_bg_color;
+	}
+} @else {
+	frame {
+		border: 1px solid $medium_border_color;
+	}
+
+	frame.flat {
+		border: 1px transparent;
+	}
+
+	frame > border {
+		border: none;
+	}
+
+	frame.border-inset {
+		padding: 1px;
+		border: 1px solid $border_color;
+		box-shadow: inset 0 0 1px 1px $frame_shadow_color, inset -1px -1px 0 0 $frame_light_color;
+	}
+
+	frame.border-outset {
+		padding: 1px;
+		border: 1px solid $border_color;
+		box-shadow: inset 0 0 1px 1px $frame_shadow_color, inset 1px 1px 0 0 $frame_light_color;
+	}
+
+	frame.border-groove,
+	frame.border-ridge {
+		margin: 0 1px 1px 0;
+		padding: 1px 0 0 1px;
+	}
+
+	frame.border-groove {
+		border: 1px solid $trough_bg_color;
+		box-shadow:
+			inset 1px 1px $frame_groove_color,
+			1px 1px $frame_groove_color,
+			0 1px $frame_groove_color,
+			1px 0 $frame_groove_color;
+	}
+
+	frame.border-ridge {
+		border: 1px solid $frame_groove_color;
+		box-shadow:
+			inset 1px 1px $trough_bg_color,
+			1px 1px $trough_bg_color,
+			0 1px $trough_bg_color,
+			1px 0 $trough_bg_color;
+	}
+
+	frame > label {
+		background-color: $theme_bg_color;
+		color: $darker_border_color;
+		margin: 0 5px;
+	}
+}
+
+/**********************************************/
+/* Status bar */
+/**********************************************/
+
+@if $gtk-version == 3 {
+	statusbar {
+		padding: 1px 0 0 0;
+		margin: 0 -10px;
+		border-top: 1px solid $trough_bg_color;
+		box-shadow: inset 0 1px $light_border_color;
+	}
+
+	box + statusbar {
+		margin: -7px -10px -4px;
+	}
+
+	grid statusbar {
+		margin: -1px -10px 2px;
+	}
+
+	paned + box > statusbar {
+		margin: -3px -5px 0;
+	}
+
+	statusbar frame,
+	statusbar border,
+	statusbar box,
+	statusbar label {
+		margin: 0;
+		padding: 0;
+		border: 0;
+		border-radius: 0;
+		box-shadow: none;
+	}
+
+	statusbar > frame {
+		margin: -4px -2px;
+	}
+
+	statusbar button {
+		padding: 2px;
+	}
+
+	statusbar button,
+	statusbar button:checked,
+	statusbar button:active,
+	statusbar button:active:focus,
+	statusbar button:hover:not(:active),
+	statusbar button:checked:hover,
+	statusbar button:active:hover {
+		box-shadow: none;
+	}
+} @else {
+	statusbar {
+		margin: -1px 0 0;
+		border: 0;
+		border-top: 1px solid $trough_bg_color;
+		box-shadow: inset 0 1px $light_border_color;
+		background-color: $theme_bg_color;
+	}
+
+	statusbar box,
+	statusbar label {
+		margin: 0;
+		padding: 0;
+		border: 0;
+		border-radius: 0;
+		box-shadow: none;
+	}
+
+	statusbar > box {
+		margin: 0;
+		padding: 0 2px 1px;
+		border-top: 1px solid $light_border_color;
+	}
+
+	statusbar > label { /* eom 1.24 */
+		border-top: 1px solid $light_border_color;
+	}
+
+	statusbar box label {
+		padding-bottom: 1px;
+	}
+
+	statusbar progressbar.horizontal {
+		margin: 2px -2px -2px;
+		font-size: 85%;
+	}
+
+	statusbar progressbar.horizontal text {
+		padding-top: 4px;
+	}
+}
+
+/**********************************************/
+/* List */
+/**********************************************/
+
+list {
+	padding: 7px;
+	background-color: $theme_base_color;
+}
+
+/**********************************************/
+/* Row */
+/**********************************************/
+
+row {
+	padding: 5px;
+	border: none;
+}
+
+@if $gtk-version == 4 {
+	row:selected {
+		background-color: $theme_selected_bg_color;
+	}
+
+	row:selected * {
+		background-color: $theme_selected_bg_color;
+		color: $theme_selected_fg_color;
+	}
+
+	/**********************************************/
+	/* Gridview */
+	/**********************************************/
+
+	gridview child:selected label {
+		color: $text_active_color;
+	}
+
+	gridview child:selected:focus label {
+		color: $theme_selected_fg_color;
+	}
+}
+
+/**********************************************/
+/* Separator */
+/**********************************************/
+
+separator {
+	padding: 0px;
+	border-top: 1px solid $separator_darker_color; /* horizontal separator color */
+	border-left: 1px solid $medium_border_color; /* vertical separator color */
+	-gtk-icon-source: none;
+}
+
+separator.horizontal {
+	margin: 1px 0px 1px 0px;
+}
+
+@if $gtk-version == 3 {
+	toolbar separator {
+		margin: 6px;
+	}
+} @else {
+	box.toolbar separator,
+	box.primary-toolbar separator {
+		margin: 6px;
+	}
+}
+
+menu separator,
+popover separator.horizontal {
+	margin: 4px 6px 6px 6px;
+	padding: 1px 0px 1px 0px;
+	border: none;
+	box-shadow: inset 0px 1px $separator_darker_color, inset 0px -1px $theme_selected_fg_color;
+}
+
+list separator.horizontal {
+	min-height: 1px;
+	background-image: none;
+	border: none;
+	border-top: 1px solid $theme_bg_color;
+}
+
+/* filebrowser sidebar in gedit */
+.separator {
+	min-width: 12px;
+	min-height: 12px;
+	color: $theme_bg_color;
+}
+
+paned.vertical > separator {
+	border: none;
+	margin: 0;
+	padding: 0;
+	min-height: 6px;
+	background: panedGrabBackground(vertical, $theme_bg_color);
+}
+
+paned.vertical > separator:hover {
+	background: panedGrabBackground(vertical, $prelight_color);
+}
+
+paned.horizontal > separator {
+	border: none;
+	margin: 0;
+	padding: 0;
+	min-width: 6px;
+	background: panedGrabBackground(horizontal, $theme_bg_color);
+}
+
+paned.horizontal > separator:hover {
+	background: panedGrabBackground(horizontal, $prelight_color);
+}
+
+/**********************************************/
+/* Check, radio */
+/**********************************************/
+
+@if $gtk-version == 3 {
+	checkbutton, radiobutton {
+		outline: 0;
+	}
+}
+
+checkbutton:hover, checkbutton:active:focus, radiobutton:hover, radiobutton:active:focus {
+	background-color: $prelight_color;
+}
+
+checkbutton label, radiobutton label {
+	margin: 0 0 0 1px;
+	padding: if($gtk-version == 3, 0 0 0 1px, 0 2px 0 1px);
+	border: 1px dotted transparent;
+}
+
+checkbutton:active label, radiobutton:active label {
+	color: $theme_text_color;
+}
+
+checkbutton:focus label, radiobutton:focus label {
+	border-color: $outline_color;
+}
+
+check, radio {
+	-gtk-icon-source: none;
+	min-width: 16px;
+	min-height: 16px;
+	margin: if($gtk-version == 3, 2px 0px 0px 1px, 3px 0px 2px 1px);
+	background-position: 0 0;
+}
+
+check:active, check:active:focus, radio:active, radio:active:focus {
+	background-color: transparent;
+}
+
+/* Set checkbox images */
+
+check {
+	background: checkboxBackground($check_background_color);
+}
+
+check:active {
+	background: checkboxBackground($check_active_background_color);
+}
+
+check:checked {
+	background: checkboxBackground($check_background_color, checked);
+}
+
+check:checked:active {
+	background: checkboxBackground($check_active_background_color, checked);
+}
+
+check:indeterminate {
+	background: checkboxBackground($check_background_color, indeterminate);
+}
+
+check:indeterminate:active {
+	background: checkboxBackground($check_active_background_color, indeterminate);
+}
+
+/* Set radio images */
+
+radio {
+	background: radioBackground($check_background_color);
+}
+
+radio:active {
+	background: radioBackground($check_active_background_color);
+}
+
+radio:checked {
+	background: radioBackground($check_background_color, checked);
+}
+
+radio:checked:active {
+	background: radioBackground($check_active_background_color, checked);
+}
+
+radio:indeterminate {
+	background: radioBackground($check_background_color, indeterminate);
+}
+
+radio:indeterminate:active {
+	background: radioBackground($check_active_background_color, indeterminate);
+}
+
+/* Check and radio in menu */
+
+@if $gtk-version == 3 {
+	menuitem check,
+	menuitem radio,
+	popover check,
+	popover radio {
+		margin: 0 5px 0 4px;
+		padding: 0;
+		background: none;
+		min-width: 8px;
+		min-height: 8px;
+		-gtk-icon-source: none;
+	}
+
+	menuitem check:active,
+	popover check:active {
+		background: none;
+	}
+
+	/* Set menu check image */
+	menuitem check:checked,
+	popover check:checked {
+		background: menuCheckIcon($menu_check_color);
+	}
+
+	menuitem check:hover:checked,
+	popover check:hover:checked {
+		background: menuCheckIcon($menu_check_hover_color, $solid: true);
+	}
+
+	menuitem check:disabled:checked,
+	popover check:disabled:checked {
+		background: menuCheckIcon($menu_check_disabled_color);
+	}
+
+	/* Set menu radio image */
+	menuitem radio:checked,
+	popover radio:checked {
+		background: menuRadioIcon($menu_check_color);
+	}
+
+	menuitem radio:hover:checked,
+	popover radio:hover:checked {
+		background: menuRadioIcon($menu_check_hover_color);
+	}
+
+	menuitem radio:disabled:checked,
+	popover radio:disabled:checked {
+		background: menuRadioIcon($menu_check_disabled_color);
+	}
+
+	/* Set menu indeterminate image */
+	menuitem check:indeterminate,
+	menuitem radio:indeterminate,
+	popover check:indeterminate,
+	popover radio:indeterminate {
+		background: menuIndeterminateIcon($menu_check_color);
+	}
+
+	menuitem check:hover:indeterminate,
+	menuitem radio:hover:indeterminate,
+	popover check:hover:indeterminate,
+	popover radio:hover:indeterminate {
+		background: menuIndeterminateIcon($menu_check_hover_color);
+	}
+
+	menuitem check:disabled:indeterminate,
+	menuitem radio:disabled:indeterminate,
+	popover check:disabled:indeterminate,
+	popover radio:disabled:indeterminate {
+		background: menuIndeterminateIcon($menu_check_disabled_color);
+	}
+} @else {
+	popover check,
+	popover radio {
+		margin: 0 0 0 5px;
+		background: none;
+		min-width: 16px;
+		min-height: 16px;
+		-gtk-icon-source: none;
+	}
+
+	popover check:hover,
+	popover check:selected:hover,
+	popover check:checked,
+	popover check:hover:checked,
+	popover check:disabled:checked,
+	popover radio:hover,
+	popover radio:selected:hover,
+	popover radio:checked,
+	popover radio:hover:checked,
+	popover radio:disabled:checked {
+		background: none;
+	}
+
+	/* Set menu check image */
+	popover check:checked {
+		background: menuCheckIcon($menu_check_color);
+	}
+
+	popover check:hover:checked {
+		background: menuCheckIcon($menu_check_hover_color, $solid: true);
+	}
+
+	popover check:disabled:checked {
+		background: menuCheckIcon($menu_check_disabled_color);
+	}
+
+	/* Set menu radio image */
+	popover radio:checked {
+		background: menuRadioIcon($menu_check_color);
+	}
+
+	popover radio:hover:checked {
+		background: menuRadioIcon($menu_check_hover_color);
+	}
+
+	popover radio:disabled:checked {
+		background: menuRadioIcon($menu_check_disabled_color);
+	}
+
+	/* Set menu indeterminate image */
+	popover check:indeterminate,
+	popover radio:indeterminate {
+		background: menuIndeterminateIcon($menu_check_color);
+	}
+
+	popover check:hover:indeterminate,
+	popover radio:hover:indeterminate {
+		background: menuIndeterminateIcon($menu_check_hover_color);
+	}
+
+	popover check:disabled:indeterminate,
+	popover radio:disabled:indeterminate {
+		background: menuIndeterminateIcon($menu_check_disabled_color);
+	}
+}
+
+/**********************************************/
+/* Switch */
+/**********************************************/
+
+switch {
+	background-color: $darker_color;
+	border: 1px solid $border_color;
+	min-width: 76px;
+	min-height: 25px;
+}
+
+@if $gtk-version == 3 {
+	switch image {
+		color: inherit;
+	}
+}
+
+switch:checked {
+	color: $theme_selected_fg_color;
+	border: 1px solid $menuitem_border_color;
+	box-shadow: inset -1px -1px $menuitem_dark_color, inset 1px 1px $menuitem_light_color;
+	background: linear-gradient(
+		to bottom,
+		$menuitem_top_color 1px,
+		$menuitem_bottom_color
+	) border-box;
+}
+
+switch:disabled {
+	background-image: none;
+	box-shadow: none;
+	background-color: $insensitive_bg_color;
+	color: $insensitive_fg_color;
+	border: 1px solid $medium_border_color;
+}
+
+switch slider {
+	background-color: $theme_bg_color;
+	background-repeat: no-repeat;
+	background-position: center center;
+	border: 1px solid $darker_border_color;
+	padding: 1px;
+	box-shadow: inset -1px -1px $box_shadow_dark_color, inset 1px 1px $box_shadow_light_color;
+	margin: -1px;
+}
+
+switch:disabled slider {
+	background-color: $insensitive_bg_color;
+}
+
+switch:hover slider {
+	background-color: $prelight_color;
+}
+
+/**********************************************/
+/* Combobox */
+/**********************************************/
+
+combobox entry {
+	padding: 4px;
+}
+
+combobox entry + button arrow {
+	border: none;
+}
+
+combobox button {
+	padding: 3px;
+}
+
+@if $gtk-version == 4 {
+	combobox button:focus:active {
+		outline: 0;
+	}
+
+	combobox button:focus {
+		outline: 1px dotted $outline_color;
+		outline-offset: -4px;
+	}
+
+	combobox button:checked:hover,
+	combobox button:active:hover {
+		background-color: $darker_color;
+	}
+}
+
+combobox entry + button {
+	padding: 3px 4px;
+}
+
+combobox arrow {
+	min-width: 16px;
+	min-height: 16px;
+	border-left: 1px solid $medium_border_color;
+	margin-right: 1px;
+	background: comboboxArrow($button_icon_color);
+}
+
+combobox button:hover arrow,
+combobox button:checked arrow,
+combobox button:active arrow,
+combobox button:active:focus arrow {
+	background: comboboxArrow($button_icon_hover_color);
+}
+
+combobox button:disabled arrow {
+	background: comboboxArrow($button_icon_disabled_color, $shadow: $button_icon_shadow_color);
+}
+
+@if $gtk-version == 3 {
+	/**********************************************/
+	/* Popup buttons */
+	/**********************************************/
+
+	toolbar button.popup {
+		padding-left: 3px;
+	}
+
+	toolbar button.popup > image {
+		-gtk-icon-transform: scale(0);
+		background: compactDownChevron($button_icon_color, $dy: 0.5px);
+	}
+
+	toolbar button.popup:hover > image,
+	toolbar button.popup:checked > image,
+	toolbar button.popup:active > image,
+	toolbar button.popup:active:focus > image {
+		background: compactDownChevron($button_icon_hover_color, $dy: 0.5px);
+	}
+
+	toolbar button.popup:disabled > image {
+		background: compactDownChevron($button_icon_disabled_color, $dy: 0.5px, $shadow: $button_icon_shadow_color);
+	}
+
+	/**********************************************/
+	/* Slider button */
+	/**********************************************/
+
+	button.slider-button {
+		padding: 0 3px 0 2px;
+	}
+
+	button.slider-button > image {
+		padding: 0;
+		margin: 0;
+		-gtk-icon-transform: scale(0);
+	}
+
+	button.slider-button:first-child > image {
+		background: sliderChevron(left, $button_icon_color);
+	}
+
+	button.slider-button:first-child:hover > image,
+	button.slider-button:first-child:checked > image,
+	button.slider-button:first-child:active > image,
+	button.slider-button:first-child:active:focus > image {
+		background: sliderChevron(left, $button_icon_hover_color);
+	}
+
+	button.slider-button:first-child:disabled > image {
+		background: sliderChevron(left, $button_icon_disabled_color, $shadow: $button_icon_shadow_color);
+	}
+
+	button.slider-button:not(:first-child) > image {
+		background: sliderChevron(right, $button_icon_color);
+	}
+
+	button.slider-button:not(:first-child):hover > image,
+	button.slider-button:not(:first-child):checked > image,
+	button.slider-button:not(:first-child):active > image,
+	button.slider-button:not(:first-child):active:focus > image {
+		background: sliderChevron(right, $button_icon_hover_color);
+	}
+
+	button.slider-button:not(:first-child):disabled > image {
+		background: sliderChevron(right, $button_icon_disabled_color, $shadow: $button_icon_shadow_color);
+	}
+}
+
+/**********************************************/
+/* Tab button */
+/**********************************************/
+
+@if $gtk-version == 3 {
+	notebook > header arrow {
+		-gtk-icon-source: none;
+	}
+} @else {
+	notebook > header arrow > image {
+		-gtk-icon-transform: scale(0);
+	}
+}
+
+$tab-vert-dx: if($gtk-version == 4, -0.5px, 0px);
+
+notebook > header.top arrow.down {
+	background: tabArrow(left, $button_icon_color, $dy: -1.5px);
+}
+
+notebook > header.top arrow.down:hover,
+notebook > header.top arrow.down:checked,
+notebook > header.top arrow.down:active,
+notebook > header.top arrow.down:active:focus {
+	background: tabArrow(left, $button_icon_hover_color, $dy: -1.5px);
+}
+
+notebook > header.top arrow.down:disabled {
+	background: tabArrow(left, $button_icon_disabled_color, $dy: -1.5px, $shadow: $button_icon_shadow_color);
+}
+
+notebook > header.top arrow.up {
+	background: tabArrow(right, $button_icon_color, $dy: -1.5px);
+}
+
+notebook > header.top arrow.up:hover,
+notebook > header.top arrow.up:checked,
+notebook > header.top arrow.up:active,
+notebook > header.top arrow.up:active:focus {
+	background: tabArrow(right, $button_icon_hover_color, $dy: -1.5px);
+}
+
+notebook > header.top arrow.up:disabled {
+	background: tabArrow(right, $button_icon_disabled_color, $dy: -1.5px, $shadow: $button_icon_shadow_color);
+}
+
+notebook > header.bottom arrow.down {
+	background: tabArrow(left, $button_icon_color);
+}
+
+notebook > header.bottom arrow.down:hover,
+notebook > header.bottom arrow.down:checked,
+notebook > header.bottom arrow.down:active,
+notebook > header.bottom arrow.down:active:focus {
+	background: tabArrow(left, $button_icon_hover_color);
+}
+
+notebook > header.bottom arrow.down:disabled {
+	background: tabArrow(left, $button_icon_disabled_color, $shadow: $button_icon_shadow_color);
+}
+
+notebook > header.bottom arrow.up {
+	background: tabArrow(right, $button_icon_color);
+}
+
+notebook > header.bottom arrow.up:hover,
+notebook > header.bottom arrow.up:checked,
+notebook > header.bottom arrow.up:active,
+notebook > header.bottom arrow.up:active:focus {
+	background: tabArrow(right, $button_icon_hover_color);
+}
+
+notebook > header.bottom arrow.up:disabled {
+	background: tabArrow(right, $button_icon_disabled_color, $shadow: $button_icon_shadow_color);
+}
+
+notebook > header.left arrow.down,
+notebook > header.right arrow.down {
+	background: tabArrow(up, $button_icon_color, $dx: $tab-vert-dx);
+}
+
+notebook > header.left arrow.down:hover,
+notebook > header.left arrow.down:checked,
+notebook > header.left arrow.down:active,
+notebook > header.left arrow.down:active:focus,
+notebook > header.right arrow.down:hover,
+notebook > header.right arrow.down:checked,
+notebook > header.right arrow.down:active,
+notebook > header.right arrow.down:active:focus {
+	background: tabArrow(up, $button_icon_hover_color, $dx: $tab-vert-dx);
+}
+
+notebook > header.left arrow.down:disabled,
+notebook > header.right arrow.down:disabled {
+	background: tabArrow(up, $button_icon_disabled_color, $dx: $tab-vert-dx, $shadow: $button_icon_shadow_color);
+}
+
+notebook > header.left arrow.up,
+notebook > header.right arrow.up {
+	background: tabArrow(down, $button_icon_color, $dx: $tab-vert-dx);
+}
+
+notebook > header.left arrow.up:hover,
+notebook > header.left arrow.up:checked,
+notebook > header.left arrow.up:active,
+notebook > header.left arrow.up:active:focus,
+notebook > header.right arrow.up:hover,
+notebook > header.right arrow.up:checked,
+notebook > header.right arrow.up:active,
+notebook > header.right arrow.up:active:focus {
+	background: tabArrow(down, $button_icon_hover_color, $dx: $tab-vert-dx);
+}
+
+notebook > header.left arrow.up:disabled,
+notebook > header.right arrow.up:disabled {
+	background: tabArrow(down, $button_icon_disabled_color, $dx: $tab-vert-dx, $shadow: $button_icon_shadow_color);
+}
+
+/**********************************************/
+/* Menu arrow */
+/**********************************************/
+
+@if $gtk-version == 3 {
+	menuitem arrow,
+	popover modelbutton arrow {
+		-gtk-icon-source: none;
+		border: 0;
+		min-width: 9px;
+		min-height: 9px;
+	}
+
+	menuitem arrow.right,
+	popover modelbutton arrow.right {
+		margin-right: -2px;
+		background: smallArrow(right, $button_icon_color);
+	}
+
+	menuitem:hover > arrow.right,
+	popover modelbutton:hover > arrow.right {
+		background: smallArrow(right, $theme_selected_fg_color);
+	}
+
+	menuitem:disabled > arrow.right,
+	popover modelbutton:disabled > arrow.right {
+		background: smallArrow(right, $button_icon_disabled_color, $shadow: $button_icon_shadow_color);
+	}
+
+	menuitem arrow.left,
+	popover modelbutton arrow.left {
+		background: smallArrow(left, $button_icon_color);
+	}
+
+	menuitem:hover > arrow.left,
+	popover modelbutton:hover > arrow.left {
+		background: smallArrow(left, $theme_selected_fg_color);
+	}
+
+	menuitem:disabled > arrow.left,
+	popover modelbutton:disabled > arrow.left {
+		background: smallArrow(left, $button_icon_disabled_color, $shadow: $button_icon_shadow_color);
+	}
+} @else {
+	item arrow,
+	popover modelbutton arrow {
+		-gtk-icon-source: none;
+		border: 0;
+		min-width: 16px;
+		min-height: 16px;
+	}
+
+	item arrow.right,
+	popover modelbutton arrow.right {
+		margin-right: -5px;
+		background: smallArrow(right, $button_icon_color, 0.5px, 0.5px);
+	}
+
+	item:hover > arrow.right,
+	item:selected:not(prelight) > arrow.right,
+	popover modelbutton:hover > arrow.right,
+	popover modelbutton:selected:not(prelight) > arrow.right,
+	popover modelbutton:hover > box > arrow.right,
+	popover modelbutton:selected:not(prelight) > box > arrow.right {
+		background: smallArrow(right, $theme_selected_fg_color, 0.5px, 0.5px);
+	}
+
+	item:disabled > arrow.right,
+	popover modelbutton:disabled > arrow.right,
+	popover modelbutton:disabled > box > arrow.right {
+		background: smallArrow(right, $button_icon_disabled_color, 0.5px, 0.5px, $shadow: $button_icon_shadow_color);
+	}
+
+	item arrow.left,
+	popover modelbutton arrow.left {
+		background: smallArrow(left, $button_icon_color, 0.5px, 0.5px);
+	}
+
+	item:hover > arrow.left,
+	item:selected:not(prelight) > arrow.left,
+	popover modelbutton:hover > arrow.left,
+	popover modelbutton:selected:not(prelight) > arrow.left,
+	popover modelbutton:hover > box > arrow.left,
+	popover modelbutton:selected:not(prelight) > box > arrow.left {
+		background: smallArrow(left, $theme_selected_fg_color, 0.5px, 0.5px);
+	}
+
+	item:disabled > arrow.left,
+	popover modelbutton:disabled > arrow.left,
+	popover modelbutton:disabled > box > arrow.left {
+		background: smallArrow(left, $button_icon_disabled_color, 0.5px, 0.5px, $shadow: $button_icon_shadow_color);
+	}
+}
+
+menu arrow.top,
+.menu arrow.top,
+menu arrow.bottom,
+.menu arrow.bottom {
+	min-height: 14px;
+	border: 1px solid $border_color;
+	box-shadow: inset -1px -1px $box_shadow_dark_color, inset 1px 1px $box_shadow_light_color;
+}
+
+menu arrow.top,
+.menu arrow.top {
+	background: smallArrow(up, $button_icon_color, $dy: -0.5px), $theme_bg_color;
+}
+
+menu arrow:hover.top,
+.menu arrow:hover.top {
+	background: smallArrow(up, $button_icon_hover_color, $dy: -0.5px), $prelight_color;
+}
+
+menu arrow:disabled.top,
+.menu arrow:disabled.top {
+	background: smallArrow(up, $button_icon_disabled_color, $dy: -0.5px, $shadow: $button_icon_shadow_color), $insensitive_bg_color;
+}
+
+menu arrow.bottom,
+.menu arrow.bottom {
+	margin: 8px 0px -8px 0px;
+	background: smallArrow(down, $button_icon_color, $dy: -0.5px), $theme_bg_color;
+}
+
+menu arrow:hover.bottom,
+.menu arrow:hover.bottom {
+	background: smallArrow(down, $button_icon_hover_color, $dy: -0.5px), $prelight_color;
+}
+
+menu arrow:disabled.bottom,
+.menu arrow:disabled.bottom {
+	background: smallArrow(down, $button_icon_disabled_color, $dy: -0.5px, $shadow: $button_icon_shadow_color), $insensitive_bg_color;
+}
+
+/********************************************/
+/* Treeview */
+/********************************************/
+
+@if $gtk-version == 3 {
+	treeview, list {
+		color: $theme_text_color;
+		background-color: $theme_base_color;
+	}
+} @else {
+	treeview, listview, list {
+		color: $theme_text_color;
+		background-color: $theme_base_color;
+	}
+}
+
+treeview.view {
+	padding: 0 1px;
+}
+
+treeview.view.image:disabled {
+	-gtk-icon-effect: dim;
+}
+
+treeview.view.progressbar,
+treeview.view.progressbar:hover {
+	background-color: $theme_selected_bg_color;
+}
+
+treeview.view.trough,
+treeview.view.trough:hover,
+treeview.view.trough:selected {
+	border-style: solid;
+	border-width: 1px;
+	border-color: $border_color;
+	color: $theme_fg_color;
+	padding: 0px;
+}
+
+/********************************************/
+/* File chooser */
+/********************************************/
+
+filechooser {
+	padding: 12px 12px 3px;
+}
+
+filechooser actionbar,
+printdialog actionbar {
+	padding-top: 5px;
+}
+
+printdialog box.view {
+	padding: 11px 12px;
+}
+
+filechooser box.view,
+printdialog box.view {
+	background: $theme_bg_color;
+}
+
+filechooser ~ .dialog-action-box {
+	margin-top: 4px;
+	padding: 0 6px 5px;
+}
+
+printdialog .dialog-action-box {
+	margin-top: 10px;
+}
+
+printdialog .dialog-action-area {
+	margin: -5px;
+}
+
+printdialog stack grid.vertical {
+	color: $theme_text_color; /* to fix white color */
+}
+
+@if $gtk-version == 3 {
+	filechooser scrolledwindow viewport,
+	printdialog scrolledwindow viewport {
+		border: 0; /* avoid dual border */
+	}
+
+	filechooser placessidebar viewport.frame row {
+		padding: 3px 2px;
+		margin: -11px -7px 9px -7px;
+	}
+
+	filechooser placessidebar viewport.frame row:selected {
+		background-color: $theme_selected_bg_color;
+		color: $theme_selected_fg_color;
+	}
+
+	filechooser placessidebar viewport.frame row:selected box > label {
+		color: $theme_selected_fg_color;
+	}
+
+	filechooser placessidebar viewport.frame separator {
+		margin-top: -11px;
+		margin-bottom: 9px;
+	}
+
+	filechooser placessidebar viewport.frame row box > image {
+		padding: 0 4px 0 2px;
+	}
+
+	filechooser .path-bar button {
+		margin-right: 3px;
+	}
+
+	filechooser .path-bar button.toggle image {
+		padding-right: 2px;
+	}
+
+	filechooser .path-bar button label {
+		padding: 0px 2px 0px 1px;
+	}
+
+	filechooser .path-bar button:checked label {
+		font-weight: bold;
+		padding: 0px;
+	}
+} @else {
+	filechooser placessidebar {
+		border: 0;
+	}
+
+	filechooser placessidebar list.navigation-sidebar row {
+		padding: 3px 2px;
+		margin: -7px -7px 7px -7px;
+	}
+
+	filechooser placessidebar list.navigation-sidebar separator {
+		margin-top: -5px;
+		margin-bottom: 7px;
+	}
+
+	filechooser placessidebar list.navigation-sidebar row box > image {
+		padding: 0 4px 0 2px;
+	}
+
+	filechooser pathbar scrolledwindow {
+		border: 0;
+	}
+
+	filechooser pathbar button {
+		margin-right: 3px;
+	}
+
+	filechooser pathbar button.toggle image {
+		padding-right: 2px;
+	}
+
+	filechooser pathbar button label {
+		padding: 0px 2px 0px 1px;
+	}
+
+	filechooser pathbar button:checked label {
+		font-weight: bold;
+		padding: 0px;
+	}
+}
+
+/********************************************/
+/* Button dialog */
+/********************************************/
+
+@if $gtk-version == 3 {
+	.dialog-action-area.horizontal.linked {
+		margin: -13px 0 5px 0;
+	}
+
+	.dialog-action-area.horizontal.linked > button {
+		margin: 0 3px;
+	}
+} @else {
+	.dialog-action-area > button {
+		margin: 0 3px;
+	}
+}
+
+/********************************************/
+/* Expander */
+/********************************************/
+
+@if $gtk-version == 3 {
+	expander title {
+		padding: 1px;
+	}
+
+	expander title:hover {
+		background-color: $prelight_color;
+	}
+
+	expander arrow {
+		min-width: 16px;
+		min-height: 16px;
+		-gtk-icon-source: -gtk-icontheme("pan-end-symbolic");
+		padding: 0 4px 0 1px;
+		color: $theme_fg_color;
+	}
+
+	expander arrow:checked {
+		-gtk-icon-source: -gtk-icontheme("pan-down-symbolic");
+	}
+} @else {
+	expander-widget title {
+		padding: 1px;
+	}
+
+	expander-widget title:hover {
+		background-color: $prelight_color;
+	}
+
+	expander-widget expander {
+		min-width: 16px;
+		min-height: 16px;
+		-gtk-icon-source: -gtk-icontheme("pan-end-symbolic");
+		padding: 0 4px 0 1px;
+		color: $theme_fg_color;
+	}
+
+	expander-widget expander:checked {
+		-gtk-icon-source: -gtk-icontheme("pan-down-symbolic");
+	}
+}
+
+/**********************************************/
+/* Calendar */
+/**********************************************/
+
+calendar {
+	border: 1px solid $border_color;
+	background-color: $theme_base_color;
+}
+
+calendar:indeterminate {
+	color: $insensitive_fg_color;
+}

@@ -1,0 +1,871 @@
+// Bluecurve GTK 3/4 theme
+// Reusable widget graphic helpers built on drawPoint, drawLine, and drawRect
+//
+// Copyright (C) 2024-2025 | neeeeow
+// https://github.com/neeeeow/Bluecurve
+
+@import 'colors';
+@import 'functions';
+
+// ---------------------------------------------------------------------------
+// Headerbar window control buttons (minimize, maximize, restore, close)
+// ---------------------------------------------------------------------------
+
+@function headerbarButtonIcon($type, $color) {
+	@if $type == minimize {
+		@return (
+			drawRect($color, 5px, 8px, 7px, 3px),
+		);
+	} @else if $type == maximize {
+		@return (
+			drawRect($color, 5px, 4px, 7px, 3px),
+			drawLine($color, 5px, 7px, 5px, 9px),
+			drawLine($color, 11px, 7px, 11px, 9px),
+			drawLine($color, 5px, 10px, 11px, 10px),
+		);
+	} @else if $type == restore {
+		$back: gtkAlpha($color, 0.702);
+		@return (
+			drawRect($color, 5px, 5px, 6px, 3px),
+			drawLine($color, 5px, 8px, 5px, 9px),
+			drawLine($color, 10px, 8px, 10px, 9px),
+			drawLine($color, 5px, 10px, 10px, 10px),
+			drawLine($back, 7px, 3px, 12px, 3px),
+			drawLine($back, 12px, 4px, 12px, 8px),
+		);
+	} @else if $type == close {
+		@return (
+			drawPoint($color, 6px, 4px),
+			drawPoint($color, 10px, 4px),
+			drawLine($color, 5px, 5px, 7px, 5px),
+			drawLine($color, 9px, 5px, 11px, 5px),
+			drawLine($color, 6px, 6px, 10px, 6px),
+			drawLine($color, 7px, 7px, 9px, 7px),
+			drawLine($color, 6px, 8px, 10px, 8px),
+			drawLine($color, 5px, 9px, 7px, 9px),
+			drawLine($color, 9px, 9px, 11px, 9px),
+			drawPoint($color, 6px, 10px),
+			drawPoint($color, 10px, 10px),
+		);
+	} @else {
+		@error "Unknown headerbar button icon type: #{$type}";
+	}
+}
+
+@function headerbarButtonBackground($type, $icon, $border, $bg-gradient, $has-shadow: true, $tint: null) {
+	$layers: headerbarButtonIcon($type, $icon);
+
+	// Rounded border
+	$layers: join($layers, (
+		drawLine($border, 2px, 0, 15px, 0),
+		drawPoint($border, 1px, 1px),
+		drawPoint($border, 16px, 1px),
+		drawLine($border, 0, 2px, 0, 13px),
+		drawLine($border, 17px, 2px, 17px, 13px),
+		drawPoint($border, 1px, 14px),
+		drawPoint($border, 16px, 14px),
+		drawLine($border, 2px, 15px, 15px, 15px),
+	), comma);
+
+	// Inner highlight / shadow (active headerbar only)
+	@if $has-shadow {
+		@if $tint != null {
+			$layers: join($layers, (
+				drawLine($tint, 2px, 1px, 15px, 1px),
+				drawLine($headerbar_active_button_shadow_light, 2px, 1px, 15px, 1px),
+				drawLine($tint, 1px, 2px, 1px, 13px),
+				drawLine($headerbar_active_button_shadow_light, 1px, 2px, 1px, 13px),
+				drawLine($tint, 2px, 14px, 15px, 14px),
+				drawLine($headerbar_active_button_shadow_dark, 2px, 14px, 15px, 14px),
+				drawLine($tint, 16px, 2px, 16px, 13px),
+				drawLine($headerbar_active_button_shadow_dark, 16px, 2px, 16px, 13px),
+			), comma);
+		} @else {
+			$layers: join($layers, (
+				drawLine($headerbar_active_button_shadow_light, 2px, 1px, 15px, 1px),
+				drawLine($headerbar_active_button_shadow_light, 1px, 2px, 1px, 13px),
+				drawLine($headerbar_active_button_shadow_dark, 2px, 14px, 15px, 14px),
+				drawLine($headerbar_active_button_shadow_dark, 16px, 2px, 16px, 13px),
+			), comma);
+		}
+	}
+
+	// Optional hover/active tint over background
+	@if $tint != null {
+		$layers: append($layers, drawRect($tint, 1px, 1px, 16px, 14px), comma);
+	}
+
+	// Background gradient
+	$layers: append($layers, unquote("#{$bg-gradient} 1px 1px / 16px 14px no-repeat"), comma);
+	@return $layers;
+}
+
+// ---------------------------------------------------------------------------
+// Scale slider thumb (horizontal and vertical are exact transposes)
+// ---------------------------------------------------------------------------
+
+@function _orientedPoint($orientation, $color, $x, $y) {
+	@if $orientation == vertical {
+		@return drawPoint($color, $y, $x);
+	}
+	@return drawPoint($color, $x, $y);
+}
+
+@function _orientedLine($orientation, $color, $x1, $y1, $x2, $y2) {
+	@if $orientation == vertical {
+		@return drawLine($color, $y1, $x1, $y2, $x2);
+	}
+	@return drawLine($color, $x1, $y1, $x2, $y2);
+}
+
+@function _orientedRect($orientation, $color, $x, $y, $w, $h) {
+	@if $orientation == vertical {
+		@return drawRect($color, $y, $x, $h, $w);
+	}
+	@return drawRect($color, $x, $y, $w, $h);
+}
+
+@function scaleSliderBackground($orientation, $bg-color) {
+	$layers: ();
+
+	// Diagonal grab ridges (3 rows of dark/light pixel pairs)
+	$ridges: (
+		(10px, 8px, 3),
+		(12px, 10px, 6),
+		(17px, 9px, 3),
+	);
+	@each $ridge in $ridges {
+		$sx: nth($ridge, 1);
+		$sy: nth($ridge, 2);
+		$steps: nth($ridge, 3);
+		@for $i from 0 through $steps {
+			$layers: append($layers, _orientedPoint($orientation, $grab_dark_color, $sx + $i * 1px, $sy - $i * 1px), comma);
+			@if $i < $steps {
+				$layers: append($layers, _orientedPoint($orientation, $grab_light_color, $sx + ($i + 1) * 1px, $sy - $i * 1px), comma);
+			}
+		}
+	}
+
+	// Border and box shadow
+	$layers: join($layers, (
+		_orientedPoint($orientation, $box_shadow_dark_color, 1px, 0px),
+		_orientedLine($orientation, $darker_border_color, 2px, 0px, 28px, 0px),
+		_orientedPoint($orientation, $box_shadow_dark_color, 29px, 0px),
+		_orientedPoint($orientation, $box_shadow_dark_color, 0px, 1px),
+		_orientedPoint($orientation, $darker_border_color, 1px, 1px),
+		_orientedLine($orientation, $box_shadow_light_color, 2px, 1px, 28px, 1px),
+		_orientedPoint($orientation, $darker_border_color, 29px, 1px),
+		_orientedPoint($orientation, $box_shadow_dark_color, 30px, 1px),
+		_orientedLine($orientation, $darker_border_color, 0px, 2px, 0px, 12px),
+		_orientedLine($orientation, $box_shadow_light_color, 1px, 2px, 1px, 12px),
+		_orientedLine($orientation, $box_shadow_dark_color, 29px, 2px, 29px, 12px),
+		_orientedLine($orientation, $darker_border_color, 30px, 2px, 30px, 12px),
+		_orientedPoint($orientation, $box_shadow_dark_color, 0px, 13px),
+		_orientedPoint($orientation, $darker_border_color, 1px, 13px),
+		_orientedLine($orientation, $box_shadow_dark_color, 2px, 13px, 28px, 13px),
+		_orientedPoint($orientation, $darker_border_color, 29px, 13px),
+		_orientedPoint($orientation, $box_shadow_dark_color, 30px, 13px),
+		_orientedPoint($orientation, $box_shadow_dark_color, 1px, 14px),
+		_orientedLine($orientation, $darker_border_color, 2px, 14px, 28px, 14px),
+		_orientedPoint($orientation, $box_shadow_dark_color, 29px, 14px),
+		_orientedRect($orientation, $bg-color, 2px, 2px, 27px, 11px),
+	), comma);
+
+	@return $layers;
+}
+
+// ---------------------------------------------------------------------------
+// Scrollbar slider grab pattern
+// ---------------------------------------------------------------------------
+
+@function scrollbarSliderBackground($orientation, $bg-color, $grab-shift: 0px) {
+	$layers: ();
+	$is-vert: ($orientation == vertical);
+	$grad-dir: if($is-vert, "to bottom", "to right");
+	$rep: if($is-vert, "repeat-y", "repeat-x");
+
+	// Start overlays (top for vertical, left for horizontal)
+	@for $i from 0 through 5 {
+		$cross: centerOffset(2px - $i * 1px);
+		$len: unquote("calc(50% - #{10px - $i * 1px})");
+		@if $is-vert {
+			$layers: append($layers, drawVLine($bg-color, $cross, 0, $len), comma);
+		} @else {
+			$layers: append($layers, drawHLine($bg-color, 0, $cross, $len), comma);
+		}
+	}
+
+	// End overlays (bottom for vertical, right for horizontal)
+	@for $i from 0 through 5 {
+		$cross: centerOffset(2px - $i * 1px);
+		$pos: unquote("calc(100% + #{5px + $i * 1px})");
+		@if $is-vert {
+			$layers: append($layers, drawVLine($bg-color, $cross, $pos, 50%), comma);
+		} @else {
+			$layers: append($layers, drawHLine($bg-color, $pos, $cross, 50%), comma);
+		}
+	}
+
+	// Repeating diagonal grab dots (6 stripes)
+	@for $i from 0 through 3 {
+		$cross: centerOffset(2px - $i * 1px + $grab-shift);
+		$main: 1px + $i * 1px;
+		$pos-size: if($is-vert, "#{$cross} #{$main} / 1px 5px", "#{$main} #{$cross} / 5px 1px");
+		$layers: append($layers, unquote("linear-gradient(#{$grad-dir}, #{$grab_dark_color} 1px, #{$grab_light_color} 1px, #{$grab_light_color} 2px, transparent 2px) #{$pos-size} #{$rep}"), comma);
+	}
+
+	$cross5: centerOffset(-2px + $grab-shift);
+	$pos-size5: if($is-vert, "#{$cross5} 6px / 1px 5px", "6px #{$cross5} / 5px 1px");
+	$layers: append($layers, unquote("linear-gradient(#{$grad-dir}, #{$grab_light_color} 1px, transparent 1px, transparent 4px, #{$grab_dark_color} 4px) #{$pos-size5} #{$rep}"), comma);
+
+	$cross6: centerOffset(-3px + $grab-shift);
+	$pos-size6: if($is-vert, "#{$cross6} 6px / 1px 5px", "6px #{$cross6} / 5px 1px");
+	$layers: append($layers, unquote("linear-gradient(#{$grad-dir}, #{$grab_dark_color} 1px, transparent 1px) #{$pos-size6} #{$rep}"), comma);
+
+	$layers: append($layers, drawSolid($bg-color), comma);
+	@return $layers;
+}
+
+// ---------------------------------------------------------------------------
+// Paned separator and MATE panel separator grab patterns
+// ---------------------------------------------------------------------------
+
+@function panedGrabBackground($orientation, $bg-color) {
+	$layers: ();
+	// paned.vertical separator draws horizontal grab bars; paned.horizontal draws vertical grab bars
+	$is-vert-bars: ($orientation == horizontal);
+	$grad-dir: if($is-vert-bars, "to bottom", "to right");
+	$rep: if($is-vert-bars, "repeat-y", "repeat-x");
+
+	@for $i from 0 through 3 {
+		$cross: centerOffset(1.5px - $i * 1px);
+		$len: unquote("calc(50% - #{14px - $i * 1px})");
+		@if $is-vert-bars {
+			$layers: append($layers, drawVLine($bg-color, $cross, 0, $len), comma);
+		} @else {
+			$layers: append($layers, drawHLine($bg-color, 0, $cross, $len), comma);
+		}
+	}
+
+	@for $i from 0 through 3 {
+		$cross: centerOffset(1.5px - $i * 1px);
+		$pos: unquote("calc(100% + #{11px + $i * 1px})");
+		@if $is-vert-bars {
+			$layers: append($layers, drawVLine($bg-color, $cross, $pos, 50%), comma);
+		} @else {
+			$layers: append($layers, drawHLine($bg-color, $pos, $cross, 50%), comma);
+		}
+	}
+
+	@for $i from 0 through 3 {
+		$cross: centerOffset(1.5px - $i * 1px);
+		$main: 1px + $i * 1px;
+		$pos-size: if($is-vert-bars, "#{$cross} #{$main} / 1px 5px", "#{$main} #{$cross} / 5px 1px");
+		$layers: append($layers, unquote("linear-gradient(#{$grad-dir}, #{$grab_dark_color} 1px, #{$grab_light_color} 1px, #{$grab_light_color} 2px, transparent 2px) #{$pos-size} #{$rep}"), comma);
+	}
+
+	$layers: append($layers, $bg-color, comma);
+	@return $layers;
+}
+
+@function matePanelSeparatorBackground($bg-color) {
+	$layers: ();
+
+	@for $i from 0 through 3 {
+		$x: 6px - $i * 1px;
+		$layers: append($layers, drawVLine($bg-color, $x, 0, unquote("calc(50% - #{14px - $i * 1px})")), comma);
+	}
+
+	@for $i from 0 through 3 {
+		$x: 6px - $i * 1px;
+		$layers: append($layers, drawVLine($bg-color, $x, unquote("calc(100% + #{11px + $i * 1px})"), 50%), comma);
+	}
+
+	@for $i from 0 through 3 {
+		$x: 6px - $i * 1px;
+		$y: 1px + $i * 1px;
+		$layers: append($layers, unquote("linear-gradient(to bottom, #{$grab_dark_color} 1px, #{$grab_light_color} 1px, #{$grab_light_color} 2px, transparent 2px) #{$x} #{$y} / 1px 5px repeat-y"), comma);
+	}
+
+	$layers: append($layers, $bg-color, comma);
+	@return $layers;
+}
+
+// ---------------------------------------------------------------------------
+// Checkbox graphics
+// ---------------------------------------------------------------------------
+
+@function checkboxFrame($bg-color) {
+	@return (
+		drawRect($bg-color, 3px, 3px, 10px, 10px),
+		drawRect(gtkAlpha($bg-color, 0.792), 2px, 2px, 11px, 11px),
+		drawRect($darker_border_color, 1px, 1px, 13px, 13px),
+	);
+}
+
+@function checkboxTick($color) {
+	@return (
+		drawPoint(gtkAlpha($color, 0.486), 11px, 4px),
+		drawPoint($color, 10px, 4px),
+		drawPoint(gtkAlpha($color, 0.173), 11px, 5px),
+		drawLine($color, 9px, 5px, 10px, 5px),
+		drawLine($color, 8px, 6px, 10px, 6px),
+		drawLine($color, 8px, 7px, 9px, 7px),
+		drawPoint(gtkAlpha($color, 0.412), 7px, 7px),
+		drawLine(gtkAlpha($color, 0.455), 4px, 7px, 5px, 7px),
+		drawLine($color, 7px, 8px, 8px, 8px),
+		drawPoint(gtkAlpha($color, 0.455), 6px, 8px),
+		drawLine($color, 4px, 8px, 5px, 8px),
+		drawPoint(gtkAlpha($color, 0.455), 3px, 8px),
+		drawLine($color, 4px, 9px, 8px, 9px),
+		drawLine($color, 6px, 10px, 7px, 10px),
+		drawPoint(gtkAlpha($color, 0.455), 5px, 10px),
+		drawPoint($color, 7px, 11px),
+	);
+}
+
+@function checkboxBackground($bg-color, $state: normal) {
+	$frame: checkboxFrame($bg-color);
+	@if $state == checked {
+		@return join(checkboxTick($check_color), $frame, comma);
+	} @else if $state == indeterminate {
+		@return join((drawRect($check_color, 3px, 6px, 9px, 3px),), $frame, comma);
+	}
+	@return $frame;
+}
+
+// ---------------------------------------------------------------------------
+// Radio button graphics
+// ---------------------------------------------------------------------------
+
+@function radioFrame($bg-color) {
+	$b: $darker_border_color;
+	@return (
+		// Background fill
+		drawPoint(gtkAlpha($bg-color, 0.137), 4px, 2px),
+		drawPoint(gtkAlpha($bg-color, 0.384), 5px, 2px),
+		drawPoint(gtkAlpha($bg-color, 0.573), 6px, 2px),
+		drawPoint(gtkAlpha($bg-color, 0.702), 7px, 2px),
+		drawPoint(gtkAlpha($bg-color, 0.698), 8px, 2px),
+		drawPoint(gtkAlpha($bg-color, 0.584), 9px, 2px),
+		drawPoint(gtkAlpha($bg-color, 0.169), 10px, 2px),
+		drawPoint(gtkAlpha($bg-color, 0.243), 3px, 3px),
+		drawPoint(gtkAlpha($bg-color, 0.671), 4px, 3px),
+		drawPoint(gtkAlpha($bg-color, 0.788), 5px, 3px),
+		drawPoint(gtkAlpha($bg-color, 0.922), 6px, 3px),
+		drawPoint(gtkAlpha($bg-color, 0.976), 7px, 3px),
+		drawPoint(gtkAlpha($bg-color, 0.961), 8px, 3px),
+		drawPoint(gtkAlpha($bg-color, 0.992), 9px, 3px),
+		drawPoint($bg-color, 10px, 3px),
+		drawPoint(gtkAlpha($bg-color, 0.341), 11px, 3px),
+		drawPoint(gtkAlpha($bg-color, 0.122), 2px, 4px),
+		drawPoint(gtkAlpha($bg-color, 0.710), 3px, 4px),
+		drawPoint(gtkAlpha($bg-color, 0.847), 4px, 4px),
+		drawPoint(gtkAlpha($bg-color, 0.988), 5px, 4px),
+		drawLine($bg-color, 6px, 4px, 11px, 4px),
+		drawPoint(gtkAlpha($bg-color, 0.169), 12px, 4px),
+		drawPoint(gtkAlpha($bg-color, 0.404), 2px, 5px),
+		drawPoint(gtkAlpha($bg-color, 0.725), 3px, 5px),
+		drawPoint(gtkAlpha($bg-color, 0.949), 4px, 5px),
+		drawLine($bg-color, 5px, 5px, 11px, 5px),
+		drawPoint(gtkAlpha($bg-color, 0.612), 12px, 5px),
+		drawPoint(gtkAlpha($bg-color, 0.604), 2px, 6px),
+		drawPoint(gtkAlpha($bg-color, 0.886), 3px, 6px),
+		drawPoint(gtkAlpha($bg-color, 0.988), 4px, 6px),
+		drawLine($bg-color, 5px, 6px, 11px, 6px),
+		drawPoint(gtkAlpha($bg-color, 0.898), 12px, 6px),
+		drawPoint(gtkAlpha($bg-color, 0.729), 2px, 7px),
+		drawPoint(gtkAlpha($bg-color, 0.922), 3px, 7px),
+		drawLine($bg-color, 4px, 7px, 12px, 7px),
+		drawPoint(gtkAlpha($bg-color, 0.753), 2px, 8px),
+		drawPoint(gtkAlpha($bg-color, 0.980), 3px, 8px),
+		drawLine($bg-color, 4px, 8px, 11px, 8px),
+		drawPoint(gtkAlpha($bg-color, 0.898), 12px, 8px),
+		drawPoint(gtkAlpha($bg-color, 0.608), 2px, 9px),
+		drawLine($bg-color, 3px, 9px, 11px, 9px),
+		drawPoint(gtkAlpha($bg-color, 0.612), 12px, 9px),
+		drawPoint(gtkAlpha($bg-color, 0.169), 2px, 10px),
+		drawLine($bg-color, 3px, 10px, 11px, 10px),
+		drawPoint(gtkAlpha($bg-color, 0.169), 12px, 10px),
+		drawPoint(gtkAlpha($bg-color, 0.341), 3px, 11px),
+		drawLine($bg-color, 4px, 11px, 10px, 11px),
+		drawPoint(gtkAlpha($bg-color, 0.341), 11px, 11px),
+		drawPoint(gtkAlpha($bg-color, 0.169), 4px, 12px),
+		drawPoint(gtkAlpha($bg-color, 0.612), 5px, 12px),
+		drawPoint(gtkAlpha($bg-color, 0.898), 6px, 12px),
+		drawPoint($bg-color, 7px, 12px),
+		drawPoint(gtkAlpha($bg-color, 0.898), 8px, 12px),
+		drawPoint(gtkAlpha($bg-color, 0.612), 9px, 12px),
+		drawPoint(gtkAlpha($bg-color, 0.169), 10px, 12px),
+		// Border
+		drawPoint(gtkAlpha($b, 0.290), 4px, 1px),
+		drawPoint(gtkAlpha($b, 0.675), 5px, 1px),
+		drawPoint(gtkAlpha($b, 0.914), 6px, 1px),
+		drawPoint($b, 7px, 1px),
+		drawPoint(gtkAlpha($b, 0.914), 8px, 1px),
+		drawPoint(gtkAlpha($b, 0.675), 9px, 1px),
+		drawPoint(gtkAlpha($b, 0.290), 10px, 1px),
+		drawPoint(gtkAlpha($b, 0.596), 3px, 2px),
+		drawLine($b, 4px, 2px, 10px, 2px),
+		drawPoint(gtkAlpha($b, 0.596), 11px, 2px),
+		drawPoint(gtkAlpha($b, 0.596), 2px, 3px),
+		drawLine($b, 3px, 3px, 11px, 3px),
+		drawPoint(gtkAlpha($b, 0.596), 12px, 3px),
+		drawPoint(gtkAlpha($b, 0.290), 1px, 4px),
+		drawLine($b, 2px, 4px, 12px, 4px),
+		drawPoint(gtkAlpha($b, 0.290), 13px, 4px),
+		drawPoint(gtkAlpha($b, 0.675), 1px, 5px),
+		drawLine($b, 2px, 5px, 12px, 5px),
+		drawPoint(gtkAlpha($b, 0.675), 13px, 5px),
+		drawPoint(gtkAlpha($b, 0.914), 1px, 6px),
+		drawLine($b, 2px, 6px, 12px, 6px),
+		drawPoint(gtkAlpha($b, 0.914), 13px, 6px),
+		drawLine($b, 1px, 7px, 13px, 7px),
+		drawPoint(gtkAlpha($b, 0.914), 1px, 8px),
+		drawLine($b, 2px, 8px, 12px, 8px),
+		drawPoint(gtkAlpha($b, 0.914), 13px, 8px),
+		drawPoint(gtkAlpha($b, 0.675), 1px, 9px),
+		drawLine($b, 2px, 9px, 12px, 9px),
+		drawPoint(gtkAlpha($b, 0.675), 13px, 9px),
+		drawPoint(gtkAlpha($b, 0.290), 1px, 10px),
+		drawLine($b, 2px, 10px, 12px, 10px),
+		drawPoint(gtkAlpha($b, 0.290), 13px, 10px),
+		drawPoint(gtkAlpha($b, 0.596), 2px, 11px),
+		drawLine($b, 3px, 11px, 11px, 11px),
+		drawPoint(gtkAlpha($b, 0.596), 12px, 11px),
+		drawPoint(gtkAlpha($b, 0.596), 3px, 12px),
+		drawLine($b, 4px, 12px, 10px, 12px),
+		drawPoint(gtkAlpha($b, 0.596), 11px, 12px),
+		drawPoint(gtkAlpha($b, 0.290), 4px, 13px),
+		drawPoint(gtkAlpha($b, 0.675), 5px, 13px),
+		drawPoint(gtkAlpha($b, 0.914), 6px, 13px),
+		drawPoint($b, 7px, 13px),
+		drawPoint(gtkAlpha($b, 0.914), 8px, 13px),
+		drawPoint(gtkAlpha($b, 0.675), 9px, 13px),
+		drawPoint(gtkAlpha($b, 0.290), 10px, 13px),
+	);
+}
+
+@function radioDot($color) {
+	$edge: gtkMix(#000, $color, 0.863);
+	$edge40: gtkAlpha($edge, 0.4);
+	$edge83: gtkAlpha($edge, 0.831);
+	@return (
+		drawPoint($edge40, 5px, 4px),
+		drawPoint($edge83, 6px, 4px),
+		drawPoint($edge, 7px, 4px),
+		drawPoint($edge83, 8px, 4px),
+		drawPoint($edge40, 9px, 4px),
+		drawPoint($edge40, 4px, 5px),
+		drawPoint(gtkMix(#000, $color, 0.941), 5px, 5px),
+		drawPoint(gtkMix($color, #fff, 0.2), 6px, 5px),
+		drawPoint(gtkMix($color, #fff, 0.302), 7px, 5px),
+		drawPoint(gtkMix($color, #fff, 0.2), 8px, 5px),
+		drawPoint(gtkMix(#000, $color, 0.886), 9px, 5px),
+		drawPoint($edge40, 10px, 5px),
+		drawPoint($edge83, 4px, 6px),
+		drawPoint(gtkMix($color, #fff, 0.2), 5px, 6px),
+		drawPoint(gtkMix($color, #fff, 0.231), 6px, 6px),
+		drawPoint(gtkMix(#000, $color, 0.973), 7px, 6px),
+		drawPoint($edge, 8px, 6px),
+		drawPoint(gtkMix(#000, $color, 0.667), 9px, 6px),
+		drawPoint($edge83, 10px, 6px),
+		drawPoint($edge, 4px, 7px),
+		drawPoint(gtkMix($color, #fff, 0.302), 5px, 7px),
+		drawPoint(gtkMix(#000, $color, 0.973), 6px, 7px),
+		drawPoint($edge, 7px, 7px),
+		drawPoint(gtkMix(#000, $color, 0.8), 8px, 7px),
+		drawPoint(gtkMix(#000, $color, 0.596), 9px, 7px),
+		drawPoint($edge, 10px, 7px),
+		drawPoint($edge83, 4px, 8px),
+		drawPoint(gtkMix($color, #fff, 0.2), 5px, 8px),
+		drawPoint($edge, 6px, 8px),
+		drawPoint(gtkMix(#000, $color, 0.8), 7px, 8px),
+		drawPoint(gtkMix(#000, $color, 0.643), 8px, 8px),
+		drawPoint(gtkMix(#000, $color, 0.667), 9px, 8px),
+		drawPoint($edge83, 10px, 8px),
+		drawPoint($edge40, 4px, 9px),
+		drawPoint(gtkMix(#000, $color, 0.886), 5px, 9px),
+		drawPoint(gtkMix(#000, $color, 0.667), 6px, 9px),
+		drawPoint(gtkMix(#000, $color, 0.596), 7px, 9px),
+		drawPoint(gtkMix(#000, $color, 0.667), 8px, 9px),
+		drawPoint(gtkMix(#000, $color, 0.816), 9px, 9px),
+		drawPoint($edge40, 10px, 9px),
+		drawPoint($edge40, 5px, 10px),
+		drawPoint($edge83, 6px, 10px),
+		drawPoint($edge, 7px, 10px),
+		drawPoint($edge83, 8px, 10px),
+		drawPoint($edge40, 9px, 10px),
+	);
+}
+
+@function radioBackground($bg-color, $state: normal) {
+	$frame: radioFrame($bg-color);
+	@if $state == checked {
+		@return join(radioDot($check_color), $frame, comma);
+	} @else if $state == indeterminate {
+		@return join((drawRect($check_color, 4px, 6px, 7px, 3px),), $frame, comma);
+	}
+	@return $frame;
+}
+
+// ---------------------------------------------------------------------------
+// Menu check / radio / indeterminate graphics
+// ---------------------------------------------------------------------------
+
+@function menuCheckIcon($color, $solid: false) {
+	@if $solid {
+		@return (
+			drawPoint($color, centerOffset(-0.5px), centerOffset(3.5px)),
+			drawHLine($color, centerOffset(-1.5px), centerOffset(2.5px), 3px),
+			drawHLine($color, centerOffset(-1.5px), centerOffset(1.5px), 5px),
+			drawHLine($color, centerOffset(-3px), centerOffset(0.5px), 2px),
+			drawHLine($color, centerOffset(0px), centerOffset(0.5px), 2px),
+			drawHLine($color, centerOffset(1px), centerOffset(-0.5px), 2px),
+			drawHLine($color, centerOffset(2px), centerOffset(-1.5px), 2px),
+			drawHLine($color, centerOffset(3px), centerOffset(-2.5px), 2px),
+		);
+	} @else {
+		$half: gtkAlpha($color, 0.5);
+		@return (
+			drawPoint($color, centerOffset(-0.5px), centerOffset(3.5px)),
+			drawPoint($half, centerOffset(-2.5px), centerOffset(2.5px)),
+			drawHLine($color, centerOffset(-1px), centerOffset(2.5px), 2px),
+			drawHLine($color, centerOffset(-3px), centerOffset(1.5px), 2px),
+			drawPoint($color, centerOffset(-0.5px), centerOffset(1.5px)),
+			drawHLine($half, centerOffset(-0.5px), centerOffset(1.5px), 3px),
+			drawHLine($half, centerOffset(-3px), centerOffset(0.5px), 2px),
+			drawPoint($half, centerOffset(-0.5px), centerOffset(0.5px)),
+			drawPoint($color, centerOffset(0.5px), centerOffset(0.5px)),
+			drawHLine($color, centerOffset(1px), centerOffset(-0.5px), 2px),
+			drawHLine($color, centerOffset(2px), centerOffset(-1.5px), 2px),
+			drawPoint($color, centerOffset(2.5px), centerOffset(-2.5px)),
+			drawPoint($half, centerOffset(3.5px), centerOffset(-2.5px)),
+		);
+	}
+}
+
+@function menuRadioIcon($color) {
+	@return (
+		drawHLine($color, centerOffset(-0.5px), centerOffset(-1.5px), 3px),
+		drawRect($color, centerOffset(-0.5px), centerOffset(0.5px), 5px, 3px),
+		drawHLine($color, centerOffset(-0.5px), centerOffset(2.5px), 3px),
+	);
+}
+
+@function menuIndeterminateIcon($color) {
+	@return drawRect($color, centerOffset(-0.5px), centerOffset(1px), 7px, 2px);
+}
+
+// ---------------------------------------------------------------------------
+// Small directional triangle arrows (scrollbar buttons, menu arrows)
+// ---------------------------------------------------------------------------
+
+@function smallArrow($dir, $color, $dx: 0px, $dy: 0px, $shadow: null) {
+	$layers: ();
+
+	@if $dir == up {
+		$layers: (
+			drawPoint($color, centerOffset($dx), centerOffset($dy - 2px)),
+			drawHLine($color, centerOffset($dx), centerOffset($dy - 1px), 3px),
+			drawHLine($color, centerOffset($dx), centerOffset($dy), 5px),
+			drawHLine($color, centerOffset($dx), centerOffset($dy + 1px), 7px),
+			drawPoint($color, centerOffset($dx - 2px), centerOffset($dy + 2px)),
+			drawPoint($color, centerOffset($dx + 2px), centerOffset($dy + 2px)),
+		);
+		@if $shadow != null {
+			$layers: join($layers, (
+				drawHLine($shadow, centerOffset($dx), centerOffset($dy + 2px), 3px),
+				drawHLine($shadow, centerOffset($dx + 3px), centerOffset($dy + 2px), 3px),
+				drawPoint($shadow, centerOffset($dx - 1px), centerOffset($dy + 3px)),
+				drawPoint($shadow, centerOffset($dx + 3px), centerOffset($dy + 3px)),
+			), comma);
+		}
+	} @else if $dir == down {
+		$layers: (
+			drawPoint($color, centerOffset($dx - 2px), centerOffset($dy - 2px)),
+			drawPoint($color, centerOffset($dx + 2px), centerOffset($dy - 2px)),
+			drawHLine($color, centerOffset($dx), centerOffset($dy - 1px), 7px),
+			drawHLine($color, centerOffset($dx), centerOffset($dy), 5px),
+			drawHLine($color, centerOffset($dx), centerOffset($dy + 1px), 3px),
+			drawPoint($color, centerOffset($dx), centerOffset($dy + 2px)),
+		);
+		@if $shadow != null {
+			$layers: join($layers, (
+				drawHLine($shadow, centerOffset($dx + 3px), centerOffset($dy), 3px),
+				drawHLine($shadow, centerOffset($dx + 2px), centerOffset($dy + 1px), 3px),
+				drawHLine($shadow, centerOffset($dx + 1px), centerOffset($dy + 2px), 3px),
+				drawPoint($shadow, centerOffset($dx + 1px), centerOffset($dy + 3px)),
+			), comma);
+		}
+	} @else if $dir == left {
+		$layers: (
+			drawPoint($color, centerOffset($dx - 2px), centerOffset($dy)),
+			drawVLine($color, centerOffset($dx - 1px), centerOffset($dy), 3px),
+			drawVLine($color, centerOffset($dx), centerOffset($dy), 5px),
+			drawVLine($color, centerOffset($dx + 1px), centerOffset($dy), 7px),
+			drawPoint($color, centerOffset($dx + 2px), centerOffset($dy - 2px)),
+			drawPoint($color, centerOffset($dx + 2px), centerOffset($dy + 2px)),
+		);
+		@if $shadow != null {
+			$layers: join($layers, (
+				drawVLine($shadow, centerOffset($dx + 2px), centerOffset($dy), 3px),
+				drawVLine($shadow, centerOffset($dx + 2px), centerOffset($dy + 3px), 3px),
+				drawPoint($shadow, centerOffset($dx + 3px), centerOffset($dy - 1px)),
+				drawPoint($shadow, centerOffset($dx + 3px), centerOffset($dy + 3px)),
+			), comma);
+		}
+	} @else if $dir == right {
+		$layers: (
+			drawPoint($color, centerOffset($dx - 2px), centerOffset($dy - 2px)),
+			drawPoint($color, centerOffset($dx - 2px), centerOffset($dy + 2px)),
+			drawVLine($color, centerOffset($dx - 1px), centerOffset($dy), 7px),
+			drawVLine($color, centerOffset($dx), centerOffset($dy), 5px),
+			drawVLine($color, centerOffset($dx + 1px), centerOffset($dy), 3px),
+			drawPoint($color, centerOffset($dx + 2px), centerOffset($dy)),
+		);
+		@if $shadow != null {
+			$layers: join($layers, (
+				drawVLine($shadow, centerOffset($dx), centerOffset($dy + 3px), 3px),
+				drawVLine($shadow, centerOffset($dx + 1px), centerOffset($dy + 2px), 3px),
+				drawVLine($shadow, centerOffset($dx + 2px), centerOffset($dy + 1px), 3px),
+				drawPoint($shadow, centerOffset($dx + 3px), centerOffset($dy + 1px)),
+			), comma);
+		}
+	} @else {
+		@error "Unknown smallArrow direction: #{$dir}";
+	}
+
+	@return $layers;
+}
+
+// ---------------------------------------------------------------------------
+// Chevron arrows (combobox, popup buttons, slider buttons, notebook tabs, Caja)
+// ---------------------------------------------------------------------------
+
+// Combobox downward chevron arrow
+@function comboboxArrow($color, $shadow: null) {
+	$layers: (
+		drawPoint($color, centerOffset(0.5px), centerOffset(3px)),
+		drawHLine($color, centerOffset(0.5px), centerOffset(2px), 3px),
+		drawHLine($color, centerOffset(0.5px), centerOffset(1px), 5px),
+		drawHLine($color, centerOffset(0.5px), centerOffset(0px), 7px),
+		drawHLine($color, centerOffset(-2.5px), centerOffset(-1px), 3px),
+		drawHLine($color, centerOffset(3.5px), centerOffset(-1px), 3px),
+		drawHLine($color, centerOffset(-3.5px), centerOffset(-2px), 3px),
+		drawHLine($color, centerOffset(4.5px), centerOffset(-2px), 3px),
+		drawPoint($color, centerOffset(-3.5px), centerOffset(-3px)),
+		drawPoint($color, centerOffset(4.5px), centerOffset(-3px)),
+	);
+	@if $shadow != null {
+		$layers: join($layers, (
+			drawPoint($shadow, centerOffset(1.5px), centerOffset(4px)),
+			drawHLine($shadow, centerOffset(1.5px), centerOffset(3px), 3px),
+			drawHLine($shadow, centerOffset(2.5px), centerOffset(2px), 3px),
+			drawHLine($shadow, centerOffset(3.5px), centerOffset(1px), 3px),
+			drawHLine($shadow, centerOffset(4.5px), centerOffset(0px), 3px),
+			drawHLine($shadow, centerOffset(5.5px), centerOffset(-1px), 3px),
+		), comma);
+	}
+	@return $layers;
+}
+
+// Compact downward chevron arrow (toolbar popup buttons, Caja side pane)
+@function compactDownChevron($color, $dy: 0px, $shadow: null) {
+	$layers: (
+		drawPoint($color, centerOffset(-0.5px), centerOffset(2px + $dy)),
+		drawHLine($color, centerOffset(-0.5px), centerOffset(1px + $dy), 3px),
+		drawHLine($color, centerOffset(-0.5px), centerOffset($dy), 5px),
+		drawHLine($color, centerOffset(-0.5px), centerOffset(-1px + $dy), 7px),
+		drawHLine($color, centerOffset(-3.5px), centerOffset(-2px + $dy), 3px),
+		drawHLine($color, centerOffset(2.5px), centerOffset(-2px + $dy), 3px),
+		drawPoint($color, centerOffset(-3.5px), centerOffset(-3px + $dy)),
+		drawPoint($color, centerOffset(2.5px), centerOffset(-3px + $dy)),
+	);
+	@if $shadow != null {
+		$layers: join($layers, (
+			drawPoint($shadow, centerOffset(0.5px), centerOffset(3px + $dy)),
+			drawHLine($shadow, centerOffset(0.5px), centerOffset(2px + $dy), 3px),
+			drawHLine($shadow, centerOffset(1.5px), centerOffset(1px + $dy), 3px),
+			drawHLine($shadow, centerOffset(2.5px), centerOffset($dy), 3px),
+			drawHLine($shadow, centerOffset(3.5px), centerOffset(-1px + $dy), 3px),
+		), comma);
+	}
+	@return $layers;
+}
+
+// Slider-button left/right chevrons (GTK 3 pathbar / slider buttons)
+@function sliderChevron($dir, $color, $shadow: null) {
+	$layers: ();
+	@if $dir == left {
+		$layers: (
+			drawPoint($color, centerOffset(-2.5px), centerOffset(0px)),
+			drawVLine($color, centerOffset(-1.5px), centerOffset(0px), 3px),
+			drawVLine($color, centerOffset(-0.5px), centerOffset(0px), 5px),
+			drawVLine($color, centerOffset(0.5px), centerOffset(0px), 7px),
+			drawVLine($color, centerOffset(1.5px), centerOffset(-3px), 3px),
+			drawVLine($color, centerOffset(1.5px), centerOffset(3px), 3px),
+			drawPoint($color, centerOffset(2.5px), centerOffset(-3px)),
+			drawPoint($color, centerOffset(2.5px), centerOffset(3px)),
+		);
+		@if $shadow != null {
+			$layers: join($layers, (
+				drawVLine($shadow, centerOffset(1.5px), centerOffset(0px), 3px),
+				drawVLine($shadow, centerOffset(2.5px), centerOffset(-2px), 3px),
+				drawPoint($shadow, centerOffset(3.5px), centerOffset(-2px)),
+				drawVLine($shadow, centerOffset(2.5px), centerOffset(4px), 3px),
+				drawPoint($shadow, centerOffset(3.5px), centerOffset(4px)),
+			), comma);
+		}
+	} @else if $dir == right {
+		$layers: (
+			drawPoint($color, centerOffset(2.5px), centerOffset(0px)),
+			drawVLine($color, centerOffset(1.5px), centerOffset(0px), 3px),
+			drawVLine($color, centerOffset(0.5px), centerOffset(0px), 5px),
+			drawVLine($color, centerOffset(-0.5px), centerOffset(0px), 7px),
+			drawVLine($color, centerOffset(-1.5px), centerOffset(-3px), 3px),
+			drawVLine($color, centerOffset(-1.5px), centerOffset(3px), 3px),
+			drawPoint($color, centerOffset(-2.5px), centerOffset(-3px)),
+			drawPoint($color, centerOffset(-2.5px), centerOffset(3px)),
+		);
+		@if $shadow != null {
+			$layers: join($layers, (
+				drawPoint($shadow, centerOffset(3.5px), centerOffset(1px)),
+				drawVLine($shadow, centerOffset(2.5px), centerOffset(1px), 3px),
+				drawVLine($shadow, centerOffset(1.5px), centerOffset(2px), 3px),
+				drawVLine($shadow, centerOffset(0.5px), centerOffset(3px), 3px),
+				drawVLine($shadow, centerOffset(-0.5px), centerOffset(4px), 3px),
+			), comma);
+		}
+	} @else {
+		@error "Unknown sliderChevron direction: #{$dir}";
+	}
+	@return $layers;
+}
+
+// Large notebook tab scroll chevrons (left, right, up, down)
+@function tabArrow($dir, $color, $dx: 0px, $dy: 0px, $shadow: null) {
+	$layers: ();
+
+	@if $dir == left {
+		$layers: (
+			drawPoint($color, centerOffset(-5.5px + $dx), centerOffset($dy)),
+			drawVLine($color, centerOffset(-4.5px + $dx), centerOffset($dy), 3px),
+			drawVLine($color, centerOffset(-3.5px + $dx), centerOffset($dy), 5px),
+			drawVLine($color, centerOffset(-2.5px + $dx), centerOffset($dy), 7px),
+			drawVLine($color, centerOffset(-1.5px + $dx), centerOffset(-3px + $dy), 3px),
+			drawVLine($color, centerOffset(-1.5px + $dx), centerOffset(3px + $dy), 3px),
+			drawVLine($color, centerOffset(-0.5px + $dx), centerOffset(-4px + $dy), 3px),
+			drawVLine($color, centerOffset(-0.5px + $dx), centerOffset(4px + $dy), 3px),
+			drawVLine($color, centerOffset(0.5px + $dx), centerOffset(-5px + $dy), 3px),
+			drawVLine($color, centerOffset(0.5px + $dx), centerOffset(5px + $dy), 3px),
+			drawVLine($color, centerOffset(1.5px + $dx), centerOffset(-6px + $dy), 3px),
+			drawVLine($color, centerOffset(1.5px + $dx), centerOffset(6px + $dy), 3px),
+			drawPoint($color, centerOffset(2.5px + $dx), centerOffset(-6px + $dy)),
+			drawPoint($color, centerOffset(2.5px + $dx), centerOffset(6px + $dy)),
+		);
+		@if $shadow != null {
+			$layers: join($layers, (
+				drawVLine($shadow, centerOffset(-1.5px + $dx), centerOffset($dy), 3px),
+				drawVLine($shadow, centerOffset(-0.5px + $dx), centerOffset(-2px + $dy), 3px),
+				drawVLine($shadow, centerOffset(0.5px + $dx), centerOffset(-3px + $dy), 3px),
+				drawVLine($shadow, centerOffset(1.5px + $dx), centerOffset(-4px + $dy), 3px),
+				drawVLine($shadow, centerOffset(2.5px + $dx), centerOffset(-5px + $dy), 3px),
+				drawPoint($shadow, centerOffset(3.5px + $dx), centerOffset(-5px + $dy)),
+				drawVLine($shadow, centerOffset(2.5px + $dx), centerOffset(7px + $dy), 3px),
+				drawPoint($shadow, centerOffset(3.5px + $dx), centerOffset(7px + $dy)),
+			), comma);
+		}
+	} @else if $dir == right {
+		$layers: (
+			drawPoint($color, centerOffset(3.5px + $dx), centerOffset($dy)),
+			drawVLine($color, centerOffset(2.5px + $dx), centerOffset($dy), 3px),
+			drawVLine($color, centerOffset(1.5px + $dx), centerOffset($dy), 5px),
+			drawVLine($color, centerOffset(0.5px + $dx), centerOffset($dy), 7px),
+			drawVLine($color, centerOffset(-0.5px + $dx), centerOffset(-3px + $dy), 3px),
+			drawVLine($color, centerOffset(-0.5px + $dx), centerOffset(3px + $dy), 3px),
+			drawVLine($color, centerOffset(-1.5px + $dx), centerOffset(-4px + $dy), 3px),
+			drawVLine($color, centerOffset(-1.5px + $dx), centerOffset(4px + $dy), 3px),
+			drawVLine($color, centerOffset(-2.5px + $dx), centerOffset(-5px + $dy), 3px),
+			drawVLine($color, centerOffset(-2.5px + $dx), centerOffset(5px + $dy), 3px),
+			drawVLine($color, centerOffset(-3.5px + $dx), centerOffset(-6px + $dy), 3px),
+			drawVLine($color, centerOffset(-3.5px + $dx), centerOffset(6px + $dy), 3px),
+			drawPoint($color, centerOffset(-4.5px + $dx), centerOffset(-6px + $dy)),
+			drawPoint($color, centerOffset(-4.5px + $dx), centerOffset(6px + $dy)),
+		);
+		@if $shadow != null {
+			$layers: join($layers, (
+				drawPoint($shadow, centerOffset(4.5px + $dx), centerOffset(1px + $dy)),
+				drawVLine($shadow, centerOffset(3.5px + $dx), centerOffset(1px + $dy), 3px),
+				drawVLine($shadow, centerOffset(2.5px + $dx), centerOffset(2px + $dy), 3px),
+				drawVLine($shadow, centerOffset(1.5px + $dx), centerOffset(3px + $dy), 3px),
+				drawVLine($shadow, centerOffset(0.5px + $dx), centerOffset(4px + $dy), 3px),
+				drawVLine($shadow, centerOffset(-0.5px + $dx), centerOffset(5px + $dy), 3px),
+				drawVLine($shadow, centerOffset(-1.5px + $dx), centerOffset(6px + $dy), 3px),
+				drawVLine($shadow, centerOffset(-2.5px + $dx), centerOffset(7px + $dy), 3px),
+			), comma);
+		}
+	} @else if $dir == up {
+		$layers: (
+			drawPoint($color, centerOffset(-0.5px + $dx), centerOffset(-5.5px + $dy)),
+			drawHLine($color, centerOffset(-0.5px + $dx), centerOffset(-4.5px + $dy), 3px),
+			drawHLine($color, centerOffset(-0.5px + $dx), centerOffset(-3.5px + $dy), 5px),
+			drawHLine($color, centerOffset(-0.5px + $dx), centerOffset(-2.5px + $dy), 7px),
+			drawHLine($color, centerOffset(-3.5px + $dx), centerOffset(-1.5px + $dy), 3px),
+			drawHLine($color, centerOffset(2.5px + $dx), centerOffset(-1.5px + $dy), 3px),
+			drawHLine($color, centerOffset(-4.5px + $dx), centerOffset(-0.5px + $dy), 3px),
+			drawHLine($color, centerOffset(3.5px + $dx), centerOffset(-0.5px + $dy), 3px),
+			drawHLine($color, centerOffset(-5.5px + $dx), centerOffset(0.5px + $dy), 3px),
+			drawHLine($color, centerOffset(4.5px + $dx), centerOffset(0.5px + $dy), 3px),
+			drawHLine($color, centerOffset(-6.5px + $dx), centerOffset(1.5px + $dy), 3px),
+			drawHLine($color, centerOffset(5.5px + $dx), centerOffset(1.5px + $dy), 3px),
+			drawPoint($color, centerOffset(-6.5px + $dx), centerOffset(2.5px + $dy)),
+			drawPoint($color, centerOffset(5.5px + $dx), centerOffset(2.5px + $dy)),
+		);
+		@if $shadow != null {
+			$layers: join($layers, (
+				drawHLine($shadow, centerOffset(-0.5px + $dx), centerOffset(-1.5px + $dy), 3px),
+				drawHLine($shadow, centerOffset(-2.5px + $dx), centerOffset(-0.5px + $dy), 3px),
+				drawHLine($shadow, centerOffset(-3.5px + $dx), centerOffset(0.5px + $dy), 3px),
+				drawHLine($shadow, centerOffset(-4.5px + $dx), centerOffset(1.5px + $dy), 3px),
+				drawHLine($shadow, centerOffset(-5.5px + $dx), centerOffset(2.5px + $dy), 3px),
+				drawPoint($shadow, centerOffset(-5.5px + $dx), centerOffset(3.5px + $dy)),
+				drawHLine($shadow, centerOffset(6.5px + $dx), centerOffset(2.5px + $dy), 3px),
+				drawPoint($shadow, centerOffset(6.5px + $dx), centerOffset(3.5px + $dy)),
+			), comma);
+		}
+	} @else if $dir == down {
+		$layers: (
+			drawPoint($color, centerOffset(-0.5px + $dx), centerOffset(3.5px + $dy)),
+			drawHLine($color, centerOffset(-0.5px + $dx), centerOffset(2.5px + $dy), 3px),
+			drawHLine($color, centerOffset(-0.5px + $dx), centerOffset(1.5px + $dy), 5px),
+			drawHLine($color, centerOffset(-0.5px + $dx), centerOffset(0.5px + $dy), 7px),
+			drawHLine($color, centerOffset(-3.5px + $dx), centerOffset(-0.5px + $dy), 3px),
+			drawHLine($color, centerOffset(2.5px + $dx), centerOffset(-0.5px + $dy), 3px),
+			drawHLine($color, centerOffset(-4.5px + $dx), centerOffset(-1.5px + $dy), 3px),
+			drawHLine($color, centerOffset(3.5px + $dx), centerOffset(-1.5px + $dy), 3px),
+			drawHLine($color, centerOffset(-5.5px + $dx), centerOffset(-2.5px + $dy), 3px),
+			drawHLine($color, centerOffset(4.5px + $dx), centerOffset(-2.5px + $dy), 3px),
+			drawHLine($color, centerOffset(-6.5px + $dx), centerOffset(-3.5px + $dy), 3px),
+			drawHLine($color, centerOffset(5.5px + $dx), centerOffset(-3.5px + $dy), 3px),
+			drawPoint($color, centerOffset(-6.5px + $dx), centerOffset(-4.5px + $dy)),
+			drawPoint($color, centerOffset(5.5px + $dx), centerOffset(-4.5px + $dy)),
+		);
+		@if $shadow != null {
+			$layers: join($layers, (
+				drawPoint($shadow, centerOffset(0.5px + $dx), centerOffset(4.5px + $dy)),
+				drawHLine($shadow, centerOffset(0.5px + $dx), centerOffset(3.5px + $dy), 3px),
+				drawHLine($shadow, centerOffset(1.5px + $dx), centerOffset(2.5px + $dy), 3px),
+				drawHLine($shadow, centerOffset(2.5px + $dx), centerOffset(1.5px + $dy), 3px),
+				drawHLine($shadow, centerOffset(3.5px + $dx), centerOffset(0.5px + $dy), 3px),
+				drawHLine($shadow, centerOffset(4.5px + $dx), centerOffset(-0.5px + $dy), 3px),
+				drawHLine($shadow, centerOffset(5.5px + $dx), centerOffset(-1.5px + $dy), 3px),
+				drawHLine($shadow, centerOffset(6.5px + $dx), centerOffset(-2.5px + $dy), 3px),
+			), comma);
+		}
+	} @else {
+		@error "Unknown tabArrow direction: #{$dir}";
+	}
+
+	@return $layers;
+}

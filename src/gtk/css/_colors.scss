@@ -1,0 +1,142 @@
+// Bluecurve GTK 3/4 theme
+// SCSS variable bindings for GTK runtime @define-color names
+//
+// Copyright (C) 2024-2025 | neeeeow
+// https://github.com/neeeeow/Bluecurve
+
+// Palette colors (defined in gtk.css)
+$theme_fg_color: unquote("@theme_fg_color");
+$theme_text_color: unquote("@theme_text_color");
+$theme_bg_color: unquote("@theme_bg_color");
+$prelight_color: unquote("@prelight_color");
+$bg_active_color: unquote("@bg_active_color");
+$theme_base_color: unquote("@theme_base_color");
+$theme_selected_bg_color: unquote("@theme_selected_bg_color");
+$theme_unfocused_selected_bg_color: unquote("@theme_unfocused_selected_bg_color");
+$theme_selected_fg_color: unquote("@theme_selected_fg_color");
+$insensitive_bg_color: unquote("@insensitive_bg_color");
+$insensitive_fg_color: unquote("@insensitive_fg_color");
+$insensitive_base_color: unquote("@insensitive_base_color");
+$text_active_color: unquote("@text_active_color");
+$warning_color: unquote("@warning_color");
+$error_color: unquote("@error_color");
+$success_color: unquote("@success_color");
+$link_color: unquote("@link_color");
+$link_visited_color: unquote("@link_visited_color");
+
+// Tooltip colors (defined in gtk.css)
+$theme_tooltip_bg_color: unquote("@theme_tooltip_bg_color");
+$theme_tooltip_fg_color: unquote("@theme_tooltip_fg_color");
+$theme_tooltip_border_color: unquote("@theme_tooltip_border_color");
+
+// Internal GTK shades (defined in shade.css)
+$theme_light_normal_color: unquote("@theme_light_normal_color");
+$theme_dark_normal_color: unquote("@theme_dark_normal_color");
+$theme_light_selected_color: unquote("@theme_light_selected_color");
+$theme_dark_selected_color: unquote("@theme_dark_selected_color");
+
+// General shades
+$darker_color: unquote("@darker_color");
+$separator_darker_color: unquote("@separator_darker_color");
+$trough_bg_color: unquote("@trough_bg_color");
+$entry_shadow_color: unquote("@entry_shadow_color");
+
+// Menu item colors
+$menuitem_top_color: unquote("@menuitem_top_color");
+$menuitem_bottom_color: unquote("@menuitem_bottom_color");
+$menuitem_light_color: unquote("@menuitem_light_color");
+$menuitem_dark_color: unquote("@menuitem_dark_color");
+$menuitem_border_color: unquote("@menuitem_border_color");
+
+// Progress bar colors
+$progressbar_top_color: unquote("@progressbar_top_color");
+$progressbar_bottom_color: unquote("@progressbar_bottom_color");
+$progressbar_light_color: unquote("@progressbar_light_color");
+$progressbar_dark_color: unquote("@progressbar_dark_color");
+$progressbar_border_color: unquote("@progressbar_border_color");
+
+// Border colors
+$border_color: unquote("@border_color");
+$light_border_color: unquote("@light_border_color");
+$medium_border_color: unquote("@medium_border_color");
+$darker_border_color: unquote("@darker_border_color");
+
+// Outline color
+$outline_color: unquote("@outline_color");
+
+// Box shadow colors
+$box_shadow_dark_color: unquote("@box_shadow_dark_color");
+$box_shadow_light_color: unquote("@box_shadow_light_color");
+$trough_box_shadow_color: unquote("@trough_box_shadow_color");
+
+// Frame colors
+$frame_light_color: unquote("@frame_light_color");
+$frame_groove_color: unquote("@frame_groove_color");
+$frame_shadow_color: unquote("@frame_shadow_color");
+
+// Text color for entry:disabled
+$entry_disabled_text: unquote("@entry_disabled_text");
+
+// Button icon colors
+$button_icon_color: unquote("@button_icon_color");
+$button_icon_hover_color: unquote("@button_icon_hover_color");
+$button_icon_disabled_color: unquote("@button_icon_disabled_color");
+$button_icon_shadow_color: unquote("@button_icon_shadow_color");
+
+// Grab elements (scrollbar, slider, separator)
+$grab_dark_color: unquote("@grab_dark_color");
+$grab_light_color: unquote("@grab_light_color");
+
+// Check / radio colors
+$check_background_color: unquote("@check_background_color");
+$check_active_background_color: unquote("@check_active_background_color");
+$check_color: unquote("@check_color");
+
+// Menu check / radio colors
+$menu_check_color: unquote("@menu_check_color");
+$menu_check_hover_color: unquote("@menu_check_hover_color");
+$menu_check_disabled_color: unquote("@menu_check_disabled_color");
+
+// CSD colors
+$wm_shadow: unquote("@wm_shadow");
+$wm_border: unquote("@wm_border");
+$prelight_tint: unquote("@prelight_tint");
+$darken_tint: unquote("@darken_tint");
+
+$headerbar_active_1: unquote("@headerbar_active_1");
+$headerbar_active_2: unquote("@headerbar_active_2");
+$headerbar_active_3: unquote("@headerbar_active_3");
+$headerbar_active_top: unquote("@headerbar_active_top");
+$headerbar_active_bottom: unquote("@headerbar_active_bottom");
+
+$headerbar_active_outer_1: unquote("@headerbar_active_outer_1");
+$headerbar_active_outer_2: unquote("@headerbar_active_outer_2");
+$headerbar_active_outer_bottom: unquote("@headerbar_active_outer_bottom");
+$headerbar_active_outer_side: unquote("@headerbar_active_outer_side");
+
+$headerbar_active_text: unquote("@headerbar_active_text");
+$headerbar_active_text_shadow: unquote("@headerbar_active_text_shadow");
+
+$headerbar_active_button: unquote("@headerbar_active_button");
+$headerbar_active_button_border: unquote("@headerbar_active_button_border");
+$headerbar_active_button_1: unquote("@headerbar_active_button_1");
+$headerbar_active_button_2: unquote("@headerbar_active_button_2");
+$headerbar_active_button_shadow_light: unquote("@headerbar_active_button_shadow_light");
+$headerbar_active_button_shadow_dark: unquote("@headerbar_active_button_shadow_dark");
+
+$headerbar_active_button_hover: unquote("@headerbar_active_button_hover");
+$headerbar_active_button_hover_border: unquote("@headerbar_active_button_hover_border");
+
+$headerbar_active_button_active: unquote("@headerbar_active_button_active");
+$headerbar_active_button_active_border: unquote("@headerbar_active_button_active_border");
+
+$headerbar_backdrop_1: unquote("@headerbar_backdrop_1");
+$headerbar_backdrop_2: unquote("@headerbar_backdrop_2");
+$headerbar_backdrop_3: unquote("@headerbar_backdrop_3");
+$headerbar_backdrop_top: unquote("@headerbar_backdrop_top");
+$headerbar_backdrop_bottom: unquote("@headerbar_backdrop_bottom");
+
+$headerbar_backdrop_button: unquote("@headerbar_backdrop_button");
+$headerbar_backdrop_button_border: unquote("@headerbar_backdrop_button_border");
+$headerbar_backdrop_button_1: unquote("@headerbar_backdrop_button_1");
+$headerbar_backdrop_button_2: unquote("@headerbar_backdrop_button_2");

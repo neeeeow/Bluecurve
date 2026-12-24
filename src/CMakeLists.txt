@@ -1,0 +1,5 @@
+add_subdirectory(gtk)
+add_subdirectory(themes)
+add_subdirectory(metacity)
+add_subdirectory(xfwm4)
+add_subdirectory(icons)

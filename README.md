@@ -32,6 +32,7 @@ Red Hat Bluecurve theme ported over to GTK 3/4. Designed for the MATE, Xfce and 
 ### Requirements
 - GTK 2/3 development libraries.
 - CMake.
+- `sassc`.
 - Python 3 (with `cairo`, `numpy`, and `PIL`).
 
 ### 1. Download the theme

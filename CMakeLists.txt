@@ -1,4 +1,4 @@
-cmake_minimum_required(VERSION 3.10)
+cmake_minimum_required(VERSION 3.12)
 
 project(bluecurve-gtk)
 
@@ -14,54 +14,38 @@ if (NOT GTK3_FOUND)
 endif()
 pkg_get_variable(GTK3_PREFIX gtk+-3.0 prefix)
 
-# Set up GTK 2
-if (COMPILE_GTK2_ENGINE)
-  pkg_check_modules(GTK2 gtk+-2.0)
-  if (NOT GTK2_FOUND)
-    message(FATAL_ERROR "GTK 2 development libraries were not found.")
-  endif()
-  pkg_get_variable(GTK2_BINARY_VERSION gtk+-2.0 gtk_binary_version)
-  pkg_get_variable(GTK2_LIBDIR gtk+-2.0 libdir)
+set(THEMES_BUILD_DIR "${CMAKE_BINARY_DIR}/themes")
 
-  include_directories(${GTK2_INCLUDE_DIRS})
-  add_compile_options(${GTK2_CFLAGS_OTHER})
-  
-  # set this to ignore all warnings, we have no time to fix the original GTK 2 code
-  set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS} -w")
-
-  # Compile GTK 2 engine
-  add_library(bluecurve MODULE
-    engine/bits.c
-    engine/bluecurve_rc_style.c
-    engine/bluecurve_style.c
-    engine/bluecurve_theme_main.c
-    engine/extract-alpha.c
+# Shared build helpers used by theme subdirectories
+function(bluecurve_copy_file SRC DST OUTPUT_LIST_VAR)
+  get_filename_component(DST_DIR "${DST}" DIRECTORY)
+  add_custom_command(
+    OUTPUT "${DST}"
+    COMMAND ${CMAKE_COMMAND} -E make_directory "${DST_DIR}"
+    COMMAND ${CMAKE_COMMAND} -E copy "${SRC}" "${DST}"
+    DEPENDS "${SRC}"
+    VERBATIM
   )
-  target_link_libraries(bluecurve ${GTK2_LIBRARIES})
+  set(${OUTPUT_LIST_VAR} ${${OUTPUT_LIST_VAR}} "${DST}" PARENT_SCOPE)
+endfunction()
 
-  # Install GTK 2 engine
-  install(TARGETS bluecurve LIBRARY DESTINATION ${GTK2_LIBDIR}/gtk-2.0/${GTK2_BINARY_VERSION}/engines)
-endif()
+function(bluecurve_create_symlink TARGET LINK_PATH OUTPUT_LIST_VAR)
+  cmake_parse_arguments(ARG "" "ENSURE_DIR" "DEPENDS" ${ARGN})
+  get_filename_component(LINK_DIR "${LINK_PATH}" DIRECTORY)
+  set(CMDS
+    COMMAND ${CMAKE_COMMAND} -E make_directory "${LINK_DIR}"
+  )
+  if (ARG_ENSURE_DIR)
+    list(APPEND CMDS COMMAND ${CMAKE_COMMAND} -E make_directory "${ARG_ENSURE_DIR}")
+  endif()
+  list(APPEND CMDS COMMAND ${CMAKE_COMMAND} -E create_symlink "${TARGET}" "${LINK_PATH}")
+  add_custom_command(
+    OUTPUT "${LINK_PATH}"
+    ${CMDS}
+    DEPENDS ${ARG_DEPENDS}
+    VERBATIM
+  )
+  set(${OUTPUT_LIST_VAR} ${${OUTPUT_LIST_VAR}} "${LINK_PATH}" PARENT_SCOPE)
+endfunction()
 
-# Build & install icons via icons/CMakeLists.txt -> ${CMAKE_BINARY_DIR}/icons/Bluecurve
-
-# Install GTK 2/3/4 theme files
-set(THEME_DIRS
-  themes/Bluecurve
-  themes/Bluecurve-BerriesAndCream
-  themes/Bluecurve-Classic-RH8
-  themes/Bluecurve-Classic-RH9
-  themes/Bluecurve-Gnome
-  themes/Bluecurve-Grape
-  themes/Bluecurve-Lime
-  themes/Bluecurve-Slate
-  themes/Bluecurve-Strawberry
-  themes/Bluecurve-Tangerine
-)
-foreach(THEME ${THEME_DIRS})
-  install(DIRECTORY ${THEME} DESTINATION ${GTK3_PREFIX}/share/themes)
-endforeach()
-
-# Install icons
-add_subdirectory(icons)
-
+add_subdirectory(src)

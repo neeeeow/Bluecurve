@@ -7,13 +7,13 @@ Contributors are more than welcome. However to ensure cohesion throughout the pr
 - If possible, include a screenshot. This makes it much easier to pinpoint the cause of the problem.
 ### Guidelines for contributing code
 If you have found a bug and have been able to fix it yourself or wish to implement a new feature, great! Before opening a pull request, please ensure that your patch adheres to the guidelines below:
-- Ideally, tabs should be used for indentation in any CSS code
+- Ideally, tabs should be used for indentation in any CSS/SCSS code
 - Ensure that your patch keeps the theme's appearance consistent with the GTK+2.0 theme in Fedora Core 3.
   - Installing Fedora Core 3 in a virtual machine is recommended for this. Fedora Core 3 ISO files can be found [here](https://archives.fedoraproject.org/pub/archive/fedora/linux/core/3/i386/iso/).
-- Changes to the appearance of widgets should go in the `gtk-style.css` file.
-- Changes to MATE and Xfce elements should go in the `mate.css` and `xfce.css` files respectively.
-- Other application-specific changes should go in the `applications.css` file 
-- Do not add any additional color definitions to `gtk.css`. Only add additional color definitions to `shade.css` if absolutely necessary.
+- Changes to the appearance of widgets should go in `src/gtk/css/_gtk-style.scss` (with reusable graphic helpers in `src/gtk/css/_drawing.scss` and `src/gtk/css/_functions.scss`).
+- Changes to MATE and Xfce elements should go in `src/gtk/css/mate.scss` and `src/gtk/css/xfce.scss` respectively.
+- Other application-specific changes should go in `src/gtk/css/applications.scss`.
+- Do not add any additional color definitions to `src/themes/*/gtk.css`. Only add additional color definitions to `src/gtk/css/shade.css` (and bind them in `src/gtk/css/_colors.scss`) if absolutely necessary.
   - Color definitions that are in `shade.css` generally should be shades of the colors defined in `gtk.css`.
     - The shade values should come from the Bluecurve GTK+2.0 engine source code
 ### Guidelines for contributing icons

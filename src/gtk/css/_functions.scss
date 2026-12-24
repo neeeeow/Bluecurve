@@ -1,0 +1,65 @@
+// Bluecurve GTK 3/4 theme
+// Core drawing and GTK CSS helper functions
+//
+// Copyright (C) 2024-2025 | neeeeow
+// https://github.com/neeeeow/Bluecurve
+
+// Pass GTK's runtime alpha() and mix() color functions through Sass verbatim
+@function gtkAlpha($color, $alpha) {
+	@return unquote("alpha(#{$color}, #{$alpha})");
+}
+
+@function gtkMix($color1, $color2, $amount) {
+	@return unquote("mix(#{$color1}, #{$color2}, #{$amount})");
+}
+
+// Compute a CSS background position relative to 50%
+@function centerOffset($delta: 0px) {
+	@if $delta == 0 or $delta == 0px {
+		@return 50%;
+	} @else if $delta > 0 {
+		@return unquote("calc(50% + #{$delta})");
+	} @else {
+		@return unquote("calc(50% - #{-$delta})");
+	}
+}
+
+// Draw a full-size solid color background layer
+@function drawSolid($color) {
+	@return unquote("linear-gradient(#{$color}, #{$color})");
+}
+
+// Draw a solid rectangle of size ($w x $h) at position ($x, $y)
+@function drawRect($color, $x, $y, $w, $h, $box: null) {
+	$prefix: if($box != null, "#{$box} ", "");
+	@return unquote("linear-gradient(#{$color}, #{$color}) #{$prefix}#{$x} #{$y} / #{$w} #{$h} no-repeat");
+}
+
+// Draw a single 1x1 pixel at position ($x, $y)
+@function drawPoint($color, $x, $y, $box: null) {
+	@return drawRect($color, $x, $y, 1px, 1px, $box);
+}
+
+// Draw a straight (horizontal or vertical) 1px line between inclusive pixel endpoints ($x1, $y1) and ($x2, $y2)
+@function drawLine($color, $x1, $y1, $x2, $y2, $box: null) {
+	@if $x1 == $x2 {
+		$y: min($y1, $y2);
+		$h: abs($y2 - $y1) + 1px;
+		@return drawRect($color, $x1, $y, 1px, $h, $box);
+	} @else if $y1 == $y2 {
+		$x: min($x1, $x2);
+		$w: abs($x2 - $x1) + 1px;
+		@return drawRect($color, $x, $y1, $w, 1px, $box);
+	} @else {
+		@error "drawLine only supports straight horizontal or vertical lines (got (#{$x1}, #{$y1}) to (#{$x2}, #{$y2}))";
+	}
+}
+
+// Draw a horizontal or vertical 1px line at an arbitrary CSS position (e.g. 50% or calc(...))
+@function drawHLine($color, $x, $y, $length, $box: null) {
+	@return drawRect($color, $x, $y, $length, 1px, $box);
+}
+
+@function drawVLine($color, $x, $y, $length, $box: null) {
+	@return drawRect($color, $x, $y, 1px, $length, $box);
+}
