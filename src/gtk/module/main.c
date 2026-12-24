@@ -1,6 +1,6 @@
 /*
   Bluecurve GTK 3 module
-  Copyright (C) 2027 neeeeow (https://github.com/neeeeow/gtk3-throwback)
+  Copyright (C) 2027 neeeeow (https://github.com/neeeeow/Bluecurve)
 
   This program is free software: you can redistribute it and/or modify
   it under the terms of the GNU General Public License as published by
@@ -22,6 +22,7 @@
 #include "image_tweaks.h"
 #include "button_tweaks.h"
 #include "menu_item_tweaks.h"
+#include "message_dialog_tweaks.h"
 
 // Hash tables for mapping labels to icon names
 GHashTable *label_icon_map = NULL;
@@ -125,6 +126,7 @@ gtk_module_init(gint *argc, gchar ***argv)
 	override_image_class();
 	override_button_class();
 	override_menu_item_class();
+	override_message_dialog_class();
 }
 
 G_MODULE_EXPORT const gchar *

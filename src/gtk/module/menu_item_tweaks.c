@@ -1,7 +1,7 @@
 /*
   Bluecurve GTK 3 module
   GtkMenuItem tweaks
-  Copyright (C) 2027 neeeeow (https://github.com/neeeeow/gtk3-throwback)
+  Copyright (C) 2027 neeeeow (https://github.com/neeeeow/Bluecurve)
 
   This program is free software: you can redistribute it and/or modify
   it under the terms of the GNU General Public License as published by
@@ -53,16 +53,14 @@ menu_item_constructor(
 {
 	G_GNUC_BEGIN_IGNORE_DEPRECATIONS
 	// Replace GtkMenuItems with GtkImageMenuItems
-	if (type == GTK_TYPE_MENU_ITEM) {
+	if (type == GTK_TYPE_MENU_ITEM)
 		type = GTK_TYPE_IMAGE_MENU_ITEM;
-	}
 
 	GObject *obj = orig_menu_item_constructor(type, n_construct_properties, construct_properties);
 
-	if (GTK_IS_IMAGE_MENU_ITEM(obj)) {
+	if (GTK_IS_IMAGE_MENU_ITEM(obj))
 		// This is needed to fix a weird bug in some applications (e.g. GIMP)
 		gtk_widget_set_visible(GTK_WIDGET(obj), TRUE);
-	}
 	G_GNUC_END_IGNORE_DEPRECATIONS
 
 	return obj;

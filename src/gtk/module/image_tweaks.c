@@ -1,7 +1,7 @@
 /*
   Bluecurve GTK 3 module
   GtkImage tweaks
-  Copyright (C) 2027 neeeeow (https://github.com/neeeeow/gtk3-throwback)
+  Copyright (C) 2027 neeeeow (https://github.com/neeeeow/Bluecurve)
 
   This program is free software: you can redistribute it and/or modify
   it under the terms of the GNU General Public License as published by
