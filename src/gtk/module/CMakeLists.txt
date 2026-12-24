@@ -1,0 +1,12 @@
+pkg_get_variable(GTK3_LIBDIR gtk+-3.0 libdir)
+
+add_library(bluecurve-gtk-module MODULE
+  main.c
+  window_tweaks.c
+)
+
+target_include_directories(bluecurve-gtk-module PRIVATE ${GTK3_INCLUDE_DIRS})
+target_compile_options(bluecurve-gtk-module PRIVATE ${GTK3_CFLAGS_OTHER})
+target_link_libraries(bluecurve-gtk-module PRIVATE ${GTK3_LIBRARIES})
+
+install(TARGETS bluecurve-gtk-module LIBRARY DESTINATION ${GTK3_LIBDIR}/gtk-3.0/modules)
