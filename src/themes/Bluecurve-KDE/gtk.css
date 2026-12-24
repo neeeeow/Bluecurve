@@ -1,0 +1,84 @@
+/**
+ * Bluecurve GTK 3/4 theme
+ * KDE 6 color aware theme
+ *
+ * Copyright (C) 2024-2027 | neeeeow
+ * https://github.com/neeeeow/Bluecurve
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+/**********************************************/
+/* Fallback KDE 2 colors                      */
+/* Overridden by ~/.config/gtk-3.0/colors.css */
+/* and ~/.config/gtk-4.0/colors.css in Plasma */
+/**********************************************/
+
+@define-color theme_fg_color_breeze #000000;
+@define-color theme_text_color_breeze #000000;
+@define-color theme_bg_color_breeze #dcdcdc;
+@define-color theme_base_color_breeze #ffffff;
+@define-color theme_selected_bg_color_breeze #0a5f89;
+@define-color theme_unfocused_selected_bg_color_breeze #0a5f89;
+@define-color theme_selected_fg_color_breeze #ffffff;
+@define-color theme_unfocused_selected_fg_color_breeze #ffffff;
+@define-color insensitive_bg_color_breeze #dcdcdc;
+@define-color insensitive_fg_color_breeze #8f8f8f;
+@define-color insensitive_base_color_breeze #ffffff;
+@define-color warning_color_breeze #f67400;
+@define-color error_color_breeze #da4453;
+@define-color success_color_breeze #27ae60;
+@define-color link_color_breeze #0000c0;
+@define-color link_visited_color_breeze #800080;
+@define-color tooltip_background_breeze #ffffdc;
+@define-color tooltip_text_breeze #000000;
+@define-color tooltip_border_breeze #ccccb0;
+
+/**********************************************/
+/* Color definitions: hardcoded GTK names     */
+/* Mapped to KDE Plasma Breeze CSS colors     */
+/**********************************************/
+
+@define-color theme_fg_color @theme_fg_color_breeze; /* fg[NORMAL] */
+@define-color theme_text_color @theme_text_color_breeze;
+@define-color theme_bg_color @theme_bg_color_breeze; /* bg[NORMAL] */
+@define-color bg_prelight_color shade(@theme_bg_color, 1.065); /* bg[PRELIGHT] */
+@define-color bg_active_color shade(@theme_bg_color, 0.887); /* bg[ACTIVE] */
+@define-color theme_base_color @theme_base_color_breeze;
+@define-color theme_selected_bg_color @theme_selected_bg_color_breeze; /* bg[SELECTED] */
+@define-color theme_unfocused_selected_bg_color @theme_unfocused_selected_bg_color_breeze; /* base[ACTIVE] */
+@define-color theme_selected_fg_color @theme_selected_fg_color_breeze; /* fg[SELECTED] */
+@define-color insensitive_bg_color @insensitive_bg_color_breeze; /* bg[INSENSITIVE] */
+@define-color insensitive_fg_color @insensitive_fg_color_breeze; /* fg[INSENSITIVE] */
+@define-color insensitive_base_color @insensitive_base_color_breeze; /* base[INSENSITIVE] */
+@define-color theme_unfocused_selected_fg_color @theme_unfocused_selected_fg_color_breeze; /* text[ACTIVE] */
+@define-color warning_color @warning_color_breeze;
+@define-color error_color @error_color_breeze;
+@define-color success_color @success_color_breeze;
+@define-color link_color @link_color_breeze;
+@define-color link_visited_color @link_visited_color_breeze;
+
+/**********************************************/
+/* Tooltip colors */
+/**********************************************/
+
+@define-color theme_tooltip_bg_color @tooltip_background_breeze;
+@define-color theme_tooltip_fg_color @tooltip_text_breeze;
+@define-color theme_tooltip_border_color @tooltip_border_breeze;
+
+@import url("shade.css");
+@import url("gtk-style.css");
+@import url("mate.css");
+@import url("xfce.css");
+@import url("applications.css");
