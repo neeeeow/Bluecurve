@@ -1638,7 +1638,7 @@ BluecurveStyle::drawControl(ControlElement control, const QStyleOption *opt,
 				const QString title = dwOpt->fontMetrics.elidedText(
 					dwOpt->title, Qt::ElideRight, textRect.width());
 				const int align = visualAlignment(dwOpt->direction, Qt::AlignLeft) |
-					Qt::AlignVCenter | Qt::TextSingleLine;
+					Qt::AlignVCenter | Qt::TextSingleLine | Qt::TextHideMnemonic;
 				proxy()->drawItemText(p, textRect, align, dwOpt->palette,
 									  dwOpt->state & State_Enabled, title,
 									  QPalette::WindowText);
