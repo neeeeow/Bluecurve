@@ -378,6 +378,8 @@
 		<alias name="source_xsl" target="file-style"/>
 		<alias name="text-css" target="file-style"/>
 		<alias name="text-xsl" target="file-style"/>
+		<alias name="text-x-scss" target="file-style"/>
+		<alias name="text-x-sass" target="file-style"/>
 	
 	<alias name="gnome-mime-text-xml" target="file-xml"/>
 		<alias name="gnome-mime-application-text-xml" target="file-xml"/>

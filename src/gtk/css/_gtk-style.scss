@@ -31,9 +31,11 @@ $headerbar-backdrop-btn-bg: unquote("linear-gradient(to bottom, #{$headerbar_bac
 /**********************************************/
 
 * {
-	-GtkMenu-horizontal-offset: -5px;
-	-GtkScrollbar-has-backward-stepper: true;
-	-GtkScrollbar-has-forward-stepper: true;
+	@if $gtk-version == 3 {
+		-GtkMenu-horizontal-offset: -5px;
+		-GtkScrollbar-has-backward-stepper: true;
+		-GtkScrollbar-has-forward-stepper: true;
+	}
 	-gtk-icon-style: regular;
 
 	@if $gtk-version == 3 {
@@ -911,7 +913,9 @@ button:disabled, spinbutton:disabled {
 		color: $insensitive_fg_color;
 	}
 	background-color: $insensitive_bg_color;
-	-gtk-icon-effect: dim;
+	@if $gtk-version == 3 {
+		-gtk-icon-effect: dim;
+	}
 }
 
 @if $gtk-version == 3 {
@@ -1962,7 +1966,7 @@ notebook.frame > header.right tab:first-child:checked {
 	}
 
 	frame > border.flat {
-		border: 1px transparent;
+		border: 1px solid transparent;
 	}
 
 	frame > label {
@@ -2015,7 +2019,7 @@ notebook.frame > header.right tab:first-child:checked {
 	}
 
 	frame.flat {
-		border: 1px transparent;
+		border: 1px solid transparent;
 	}
 
 	frame > border {
@@ -2859,11 +2863,11 @@ notebook > header.right arrow.up:disabled {
 	}
 
 	item:hover > arrow.right,
-	item:selected:not(prelight) > arrow.right,
+	item:selected > arrow.right,
 	popover modelbutton:hover > arrow.right,
-	popover modelbutton:selected:not(prelight) > arrow.right,
+	popover modelbutton:selected > arrow.right,
 	popover modelbutton:hover > box > arrow.right,
-	popover modelbutton:selected:not(prelight) > box > arrow.right {
+	popover modelbutton:selected > box > arrow.right {
 		background: smallArrow(right, $theme_selected_fg_color, 0.5px, 0.5px);
 	}
 
@@ -2879,11 +2883,11 @@ notebook > header.right arrow.up:disabled {
 	}
 
 	item:hover > arrow.left,
-	item:selected:not(prelight) > arrow.left,
+	item:selected > arrow.left,
 	popover modelbutton:hover > arrow.left,
-	popover modelbutton:selected:not(prelight) > arrow.left,
+	popover modelbutton:selected > arrow.left,
 	popover modelbutton:hover > box > arrow.left,
-	popover modelbutton:selected:not(prelight) > box > arrow.left {
+	popover modelbutton:selected > box > arrow.left {
 		background: smallArrow(left, $theme_selected_fg_color, 0.5px, 0.5px);
 	}
 
@@ -2954,8 +2958,10 @@ treeview.view {
 	padding: 0 1px;
 }
 
-treeview.view.image:disabled {
-	-gtk-icon-effect: dim;
+@if $gtk-version == 3 {
+	treeview.view.image:disabled {
+		-gtk-icon-effect: dim;
+	}
 }
 
 treeview.view.progressbar,
