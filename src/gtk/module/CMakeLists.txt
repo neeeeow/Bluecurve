@@ -12,7 +12,7 @@ add_library(bluecurve-gtk-module MODULE
 )
 
 target_include_directories(bluecurve-gtk-module PRIVATE ${GTK3_INCLUDE_DIRS})
-target_compile_options(bluecurve-gtk-module PRIVATE ${GTK3_CFLAGS_OTHER})
+target_compile_options(bluecurve-gtk-module PRIVATE ${GTK3_CFLAGS_OTHER} -fvisibility=hidden)
 target_link_libraries(bluecurve-gtk-module PRIVATE ${GTK3_LIBRARIES})
 
 install(TARGETS bluecurve-gtk-module LIBRARY DESTINATION ${GTK3_LIBDIR}/gtk-3.0/modules)

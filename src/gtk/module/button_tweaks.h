@@ -1,3 +1,6 @@
 #pragma once
-extern GHashTable *label_icon_map;
+
+#include <glib.h>
+
+const gchar *lookup_label_icon(const gchar *label);
 void override_button_class(void);

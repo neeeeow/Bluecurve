@@ -148,7 +148,7 @@ scrolled_window_get_preferred_width_for_height(GtkWidget *widget, gint height, g
 {
 	GtkBorder border;
 	const gboolean has_border = get_content_border(widget, &border);
-	const gint inner_height = has_border ? MAX(0, height - border.top - border.bottom) : height;
+	const gint inner_height = (has_border && height >= 0) ? MAX(0, height - border.top - border.bottom) : height;
 
 	orig_scrolled_window_get_preferred_width_for_height(widget, inner_height, minimum_width, natural_width);
 
@@ -161,7 +161,7 @@ scrolled_window_get_preferred_height_for_width(GtkWidget *widget, gint width, gi
 {
 	GtkBorder border;
 	const gboolean has_border = get_content_border(widget, &border);
-	const gint inner_width = has_border ? MAX(0, width - border.left - border.right) : width;
+	const gint inner_width = (has_border && width >= 0) ? MAX(0, width - border.left - border.right) : width;
 
 	orig_scrolled_window_get_preferred_height_for_width(widget, inner_width, minimum_height, natural_height);
 
@@ -181,28 +181,40 @@ scrolled_window_size_allocate(GtkWidget *widget, GtkAllocation *allocation)
 	orig_scrolled_window_size_allocate(widget, allocation);
 
 	GtkBorder border;
-	if (get_content_border(widget, &border)) {
-		GtkWidget *child = gtk_bin_get_child(GTK_BIN(widget));
-		GtkAllocation child_alloc;
-		gtk_widget_get_allocation(child, &child_alloc);
+	if (!get_content_border(widget, &border))
+		return;
 
-		const gint border_w = border.left + border.right;
-		const gint border_h = border.top + border.bottom;
-		if (child_alloc.width > border_w && child_alloc.height > border_h) {
-			child_alloc.x += border.left;
-			child_alloc.y += border.top;
-			child_alloc.width -= border_w;
-			child_alloc.height -= border_h;
-			gtk_widget_size_allocate(child, &child_alloc);
+	GtkWidget *child = gtk_bin_get_child(GTK_BIN(widget));
+	GtkAllocation child_alloc;
+	gtk_widget_get_allocation(child, &child_alloc);
 
-			// Restore adjustment values if orig_scrolled_window_size_allocate
-			// temporarily clamped them to the un-inset child size
-			if (hadj && gtk_adjustment_get_value(hadj) < hval)
-				gtk_adjustment_set_value(hadj, hval);
-			if (vadj && gtk_adjustment_get_value(vadj) < vval)
-				gtk_adjustment_set_value(vadj, vval);
-		}
-	}
+	const gint border_w = border.left + border.right;
+	const gint border_h = border.top + border.bottom;
+	if (child_alloc.width <= border_w || child_alloc.height <= border_h)
+		return;
+
+	// Restore child's widget margins before re-allocating so gtk_widget_size_allocate()
+	// does not subtract them a second time
+	const gboolean rtl = (gtk_widget_get_direction(child) == GTK_TEXT_DIR_RTL);
+	const gint margin_left = rtl ? gtk_widget_get_margin_end(child) : gtk_widget_get_margin_start(child);
+	const gint margin_right = rtl ? gtk_widget_get_margin_start(child) : gtk_widget_get_margin_end(child);
+	const gint margin_top = gtk_widget_get_margin_top(child);
+	const gint margin_bottom = gtk_widget_get_margin_bottom(child);
+
+	child_alloc.x += border.left - margin_left;
+	child_alloc.y += border.top - margin_top;
+	child_alloc.width += margin_left + margin_right - border_w;
+	child_alloc.height += margin_top + margin_bottom - border_h;
+	gtk_widget_size_allocate(child, &child_alloc);
+
+	// Re-fetch adjustments in case a size-allocate handler replaced them,
+	// then restore values if orig_scrolled_window_size_allocate clamped them
+	GtkAdjustment *cur_hadj = gtk_scrolled_window_get_hadjustment(sw);
+	GtkAdjustment *cur_vadj = gtk_scrolled_window_get_vadjustment(sw);
+	if (cur_hadj && cur_hadj == hadj && gtk_adjustment_get_value(cur_hadj) < hval)
+		gtk_adjustment_set_value(cur_hadj, hval);
+	if (cur_vadj && cur_vadj == vadj && gtk_adjustment_get_value(cur_vadj) < vval)
+		gtk_adjustment_set_value(cur_vadj, vval);
 }
 
 static gboolean
@@ -211,34 +223,36 @@ scrolled_window_draw(GtkWidget *widget, cairo_t *cr)
 	// first draw the original scrolledwindow
 	const gboolean ret = orig_scrolled_window_draw(widget, cr);
 
-	// If the scrolledwindow has content, draw the border around the content!
+	// If the scrolledwindow has visible content, draw the border around it
 	GtkWidget *child = gtk_bin_get_child(GTK_BIN(widget));
-	if (child && gtk_widget_get_visible(child)) {
-		gint x = 0, y = 0;
-		if (gtk_widget_translate_coordinates(child, widget, 0, 0, &x, &y)) {
-			GtkAllocation child_alloc;
-			gtk_widget_get_allocation(child, &child_alloc);
+	if (!child || !gtk_widget_get_visible(child))
+		return ret;
 
-			GtkStyleContext *context = gtk_widget_get_style_context(widget);
-			GtkBorder border;
+	gint x = 0, y = 0;
+	if (!gtk_widget_translate_coordinates(child, widget, 0, 0, &x, &y))
+		return ret;
 
-			push_content_frame_context(context);
-			gtk_style_context_get_border(context, gtk_style_context_get_state(context), &border);
+	GtkAllocation child_alloc;
+	gtk_widget_get_allocation(child, &child_alloc);
 
-			if (x >= border.left && y >= border.top && child_alloc.width > 0 && child_alloc.height > 0) {
-				gtk_render_frame(
-					context,
-					cr,
-					x - border.left,
-					y - border.top,
-					child_alloc.width + border.left + border.right,
-					child_alloc.height + border.top + border.bottom
-				);
-			}
+	GtkStyleContext *context = gtk_widget_get_style_context(widget);
+	GtkBorder border;
 
-			gtk_style_context_restore(context);
-		}
+	push_content_frame_context(context);
+	gtk_style_context_get_border(context, gtk_style_context_get_state(context), &border);
+
+	if (x >= border.left && y >= border.top && child_alloc.width > 0 && child_alloc.height > 0) {
+		gtk_render_frame(
+			context,
+			cr,
+			x - border.left,
+			y - border.top,
+			child_alloc.width + border.left + border.right,
+			child_alloc.height + border.top + border.bottom
+		);
 	}
+
+	gtk_style_context_restore(context);
 
 	return ret;
 }

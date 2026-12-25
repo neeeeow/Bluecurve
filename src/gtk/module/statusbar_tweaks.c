@@ -31,9 +31,11 @@ static void statusbar_realize(GtkWidget *widget);
 static void (*orig_statusbar_size_allocate)(GtkWidget *widget, GtkAllocation *allocation);
 static void statusbar_size_allocate(GtkWidget *widget, GtkAllocation *allocation);
 
-static GtkWidget *add_resize_grip(GtkStatusbar *statusbar);
-static gboolean should_show_resize_grip(GtkWidget *statusbar, const GtkAllocation *allocation);
-static gboolean update_resize_grip(GtkWidget *statusbar, const GtkAllocation *allocation);
+static void add_resize_grip(GtkStatusbar *statusbar);
+static void on_grip_destroy(GtkWidget *grip, gpointer user_data);
+static gboolean is_window_resizable(GtkWidget *toplevel);
+static gboolean should_show_resize_grip(GtkWidget *statusbar);
+static gboolean update_resize_grip(GtkWidget *statusbar);
 
 static gboolean on_grip_mouse_enter(GtkWidget *grip, GdkEventCrossing *event, gpointer user_data);
 static gboolean on_grip_press(GtkWidget *grip, GdkEventButton *event, gpointer user_data);
@@ -62,19 +64,16 @@ statusbar_constructed(GObject *obj)
 {
 	orig_statusbar_constructed(obj);
 
-	if (GTK_IS_STATUSBAR(obj)) {
-		GtkStatusbar *statusbar = GTK_STATUSBAR(obj);
+	GtkStatusbar *statusbar = GTK_STATUSBAR(obj);
 
-		// Set status bar margin to 0 before initial layout
-		g_object_set(G_OBJECT(statusbar), "margin", 0, NULL);
+	// Set status bar margin to 0 before initial layout
+	g_object_set(G_OBJECT(statusbar), "margin", 0, NULL);
 
-		GtkWidget *message_area = gtk_statusbar_get_message_area(statusbar);
-		if (message_area)
-			g_object_set(G_OBJECT(message_area), "margin", 0, NULL);
+	GtkWidget *message_area = gtk_statusbar_get_message_area(statusbar);
+	if (message_area)
+		g_object_set(G_OBJECT(message_area), "margin", 0, NULL);
 
-		GtkWidget *grip = add_resize_grip(statusbar);
-		g_object_set_data(G_OBJECT(statusbar), RESIZE_GRIP_DATA_KEY, grip);
-	}
+	add_resize_grip(statusbar);
 }
 
 static void
@@ -83,9 +82,7 @@ statusbar_realize(GtkWidget *widget)
 	orig_statusbar_realize(widget);
 
 	// The initial size_allocate often runs before realize, so check visibility now
-	GtkAllocation allocation;
-	gtk_widget_get_allocation(widget, &allocation);
-	update_resize_grip(widget, &allocation);
+	update_resize_grip(widget);
 }
 
 static void
@@ -93,42 +90,55 @@ statusbar_size_allocate(GtkWidget *widget, GtkAllocation *allocation)
 {
 	orig_statusbar_size_allocate(widget, allocation);
 
-	if (update_resize_grip(widget, allocation))
+	if (update_resize_grip(widget))
 		// Re-allocate immediately so the newly shown/hidden grip isn't stuck at 1x1
 		orig_statusbar_size_allocate(widget, allocation);
 }
 
 static gboolean
-update_resize_grip(GtkWidget *statusbar, const GtkAllocation *allocation)
+update_resize_grip(GtkWidget *statusbar)
 {
 	GtkWidget *grip = g_object_get_data(G_OBJECT(statusbar), RESIZE_GRIP_DATA_KEY);
 	if (!GTK_IS_WIDGET(grip))
 		return FALSE;
 
-	const gboolean show = should_show_resize_grip(statusbar, allocation);
-	if (gtk_widget_get_visible(grip) != show) {
-		gtk_widget_set_visible(grip, show);
-		return TRUE;
+	const gboolean show = should_show_resize_grip(statusbar);
+	if (gtk_widget_get_visible(grip) == show)
+		return FALSE;
+
+	gtk_widget_set_visible(grip, show);
+	if (show) {
+		// Measure the newly shown grip before re-allocating to avoid GTK's unmeasured allocation warning
+		GtkRequisition req;
+		gtk_widget_get_preferred_size(grip, &req, NULL);
 	}
-	return FALSE;
+	return TRUE;
 }
 
 static gboolean
-should_show_resize_grip(GtkWidget *statusbar, const GtkAllocation *allocation)
+is_window_resizable(GtkWidget *toplevel)
+{
+	if (!GTK_IS_WINDOW(toplevel) ||
+	    gtk_window_get_window_type(GTK_WINDOW(toplevel)) != GTK_WINDOW_TOPLEVEL ||
+	    !gtk_window_get_resizable(GTK_WINDOW(toplevel)))
+		return FALSE;
+
+	GdkWindow *gdk_win = gtk_widget_get_window(toplevel);
+	if (gdk_win && (gdk_window_get_state(gdk_win) & (GDK_WINDOW_STATE_MAXIMIZED | GDK_WINDOW_STATE_FULLSCREEN)))
+		return FALSE;
+
+	return TRUE;
+}
+
+static gboolean
+should_show_resize_grip(GtkWidget *statusbar)
 {
 	if (!gtk_widget_get_realized(statusbar))
 		return FALSE;
 
 	GtkWidget *toplevel = gtk_widget_get_ancestor(statusbar, GTK_TYPE_WINDOW);
-	if (!GTK_IS_WINDOW(toplevel) || !gtk_window_get_resizable(GTK_WINDOW(toplevel)))
+	if (!is_window_resizable(toplevel))
 		return FALSE;
-
-	GdkWindow *gdk_win = gtk_widget_get_window(toplevel);
-	if (gdk_win) {
-		const GdkWindowState state = gdk_window_get_state(gdk_win);
-		if (state & (GDK_WINDOW_STATE_MAXIMIZED | GDK_WINDOW_STATE_FULLSCREEN))
-			return FALSE;
-	}
 
 	// Compare against the window's content child so CSD shadows don't skew the edge check
 	GtkWidget *content = gtk_bin_get_child(GTK_BIN(toplevel));
@@ -144,15 +154,18 @@ should_show_resize_grip(GtkWidget *statusbar, const GtkAllocation *allocation)
 	if (!gtk_widget_translate_coordinates(statusbar, content, 0, 0, &x, &y))
 		return FALSE;
 
-	const gboolean at_bottom = (y + allocation->height) >= content_alloc.height;
+	GtkAllocation sb_alloc;
+	gtk_widget_get_allocation(statusbar, &sb_alloc);
+
+	const gboolean at_bottom = (y + sb_alloc.height) >= content_alloc.height;
 	const gboolean at_corner = (gtk_widget_get_direction(statusbar) != GTK_TEXT_DIR_RTL)
-		? ((x + allocation->width) >= content_alloc.width)
+		? ((x + sb_alloc.width) >= content_alloc.width)
 		: (x <= 0);
 
 	return at_bottom && at_corner;
 }
 
-static GtkWidget *
+static void
 add_resize_grip(GtkStatusbar *statusbar)
 {
 	/*
@@ -164,16 +177,23 @@ add_resize_grip(GtkStatusbar *statusbar)
 	GtkWidget *grip = gtk_event_box_new();
 
 	gtk_widget_set_size_request(grip, 19, 19); // 18px was the grip size in GTK 2, add an extra 1px of padding
+	gtk_widget_set_valign(grip, GTK_ALIGN_END);
 	gtk_widget_set_name(grip, "resize-grip"); // The grip texture can be set using CSS via the name #resize-grip
 	gtk_widget_add_events(grip, GDK_ENTER_NOTIFY_MASK | GDK_BUTTON_PRESS_MASK);
 	gtk_widget_set_no_show_all(grip, TRUE);
 	gtk_box_pack_end(GTK_BOX(statusbar), grip, FALSE, FALSE, 0); // Add the grip to the statusbar
-	gtk_box_reorder_child(GTK_BOX(statusbar), grip, 0);
 
+	g_object_set_data(G_OBJECT(statusbar), RESIZE_GRIP_DATA_KEY, grip);
+	g_signal_connect_object(grip, "destroy", G_CALLBACK(on_grip_destroy), statusbar, 0);
 	g_signal_connect(grip, "enter-notify-event", G_CALLBACK(on_grip_mouse_enter), NULL);
 	g_signal_connect(grip, "button-press-event", G_CALLBACK(on_grip_press), NULL);
+}
 
-	return grip;
+static void
+on_grip_destroy(GtkWidget *grip, gpointer user_data)
+{
+	if (g_object_get_data(G_OBJECT(user_data), RESIZE_GRIP_DATA_KEY) == grip)
+		g_object_set_data(G_OBJECT(user_data), RESIZE_GRIP_DATA_KEY, NULL);
 }
 
 static gboolean
@@ -204,9 +224,9 @@ on_grip_press(GtkWidget *grip, GdkEventButton *event, gpointer user_data)
 {
 	(void)user_data;
 
-	if (event->button == GDK_BUTTON_PRIMARY) {
+	if (event->type == GDK_BUTTON_PRESS && event->button == GDK_BUTTON_PRIMARY) {
 		GtkWidget *toplevel = gtk_widget_get_ancestor(grip, GTK_TYPE_WINDOW);
-		if (GTK_IS_WINDOW(toplevel)) {
+		if (is_window_resizable(toplevel)) {
 			const GdkWindowEdge edge = (gtk_widget_get_direction(grip) != GTK_TEXT_DIR_RTL)
 				? GDK_WINDOW_EDGE_SOUTH_EAST
 				: GDK_WINDOW_EDGE_SOUTH_WEST;

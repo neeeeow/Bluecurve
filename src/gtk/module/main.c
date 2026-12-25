@@ -26,10 +26,191 @@
 #include "statusbar_tweaks.h"
 #include "message_dialog_tweaks.h"
 
-// Hash tables for mapping labels to icon names
-GHashTable *label_icon_map = NULL;
+// Hash table for mapping normalized stock labels to icon names
+static GHashTable *label_icon_map = NULL;
 // Are we disabling CSDs?
 gboolean no_csd = FALSE;
+
+static gboolean
+normalize_label(const gchar *label, gchar *buf, const gsize buf_size)
+{
+	if (!label)
+		return FALSE;
+
+	while (*label == ' ')
+		label++;
+	if (!*label)
+		return FALSE;
+
+	gsize len = 0;
+	for (const gchar *p = label; *p; p++) {
+		if (*p == '_') {
+			if (p[1] == '_')
+				p++; // Escaped "__" -> literal '_'
+			else
+				continue; // Skip mnemonic marker
+		}
+
+		if (len + 1 >= buf_size)
+			return FALSE;
+		buf[len++] = *p;
+	}
+	buf[len] = '\0';
+
+	// Strip trailing spaces and ellipses ("..." or UTF-8 "…")
+	while (len > 0) {
+		if (buf[len - 1] == ' ')
+			len--;
+		else if (g_str_has_suffix(buf, "...") || g_str_has_suffix(buf, "…"))
+			len -= 3;
+		else
+			break;
+		buf[len] = '\0';
+	}
+
+	return len > 0;
+}
+
+static void
+insert_label_icon(const gchar *label, gchar *icon_name)
+{
+	gchar buf[128];
+	if (normalize_label(label, buf, sizeof(buf)) && !g_hash_table_contains(label_icon_map, buf))
+		g_hash_table_insert(label_icon_map, g_strdup(buf), icon_name);
+}
+
+static void
+init_label_icon_map(void)
+{
+	static const struct {
+		const gchar *label;
+		gchar *icon;
+	} stock_label_icons[] = {
+		{ "_About", "help-about" },
+		{ "_Add", "list-add" },
+		{ "_Apply", "gtk-apply" },
+		{ "_Bold", "format-text-bold" },
+		{ "_Cancel", "gtk-cancel" },
+		{ "_CD-ROM", "media-optical" },
+		{ "_Clear", "edit-clear" },
+		{ "_Close", "window-close" },
+		{ "_Convert", "gtk-convert" },
+		{ "C_onnect", "gtk-connect" },
+		{ "_Copy", "edit-copy" },
+		{ "C_redits", "help-about" },
+		{ "Cu_t", "edit-cut" },
+		{ "_Delete", "edit-delete" },
+		{ "_Discard", "gtk-discard" },
+		{ "_Disconnect", "gtk-disconnect" },
+		{ "_Execute", "system-run" },
+		{ "_Edit", "gtk-edit" },
+		{ "_File", "text-x-generic" },
+		{ "_Find", "edit-find" },
+		{ "Find and _Replace", "edit-find-replace" },
+		{ "_Floppy", "media-floppy" },
+		{ "_Fullscreen", "view-fullscreen" },
+		{ "_Leave Fullscreen", "view-restore" },
+		{ "_Bottom", "go-bottom" },
+		{ "_First", "go-first" },
+		{ "_Last", "go-last" },
+		{ "_Top", "go-top" },
+		{ "_Back", "go-previous" },
+		{ "_Down", "go-down" },
+		{ "_Forward", "go-next" },
+		{ "_Up", "go-up" },
+		{ "_Hard Disk", "drive-harddisk" },
+		{ "_Help", "help-contents" },
+		{ "_Home", "go-home" },
+		{ "Increase Indent", "format-indent-more" },
+		{ "Decrease Indent", "format-indent-less" },
+		{ "_Index", "gtk-index" },
+		{ "_Information", "dialog-information" },
+		{ "_Italic", "format-text-italic" },
+		{ "_Jump to", "go-jump" },
+		{ "_Network", "network-idle" },
+		{ "_New", "document-new" },
+		{ "_No", "gtk-no" },
+		{ "_OK", "gtk-ok" },
+		{ "_Open", "document-open" },
+		{ "Landscape", "gtk-orientation-landscape" },
+		{ "Portrait", "gtk-orientation-portrait" },
+		{ "Reverse landscape", "gtk-orientation-reverse-landscape" },
+		{ "Reverse portrait", "gtk-orientation-reverse-portrait" },
+		{ "Page Set_up", "gtk-page-setup" },
+		{ "_Paste", "edit-paste" },
+		{ "_Preferences", "gtk-preferences" },
+		{ "_Print", "document-print" },
+		{ "Print Pre_view", "document-print-preview" },
+		{ "_Properties", "document-properties" },
+		{ "_Quit", "application-exit" },
+		{ "_Redo", "edit-redo" },
+		{ "_Refresh", "view-refresh" },
+		{ "_Remove", "list-remove" },
+		{ "_Revert", "document-revert" },
+		{ "_Save", "document-save" },
+		{ "Save _As", "document-save-as" },
+		{ "Select _All", "edit-select-all" },
+		{ "_Color", "gtk-select-color" },
+		{ "_Font", "gtk-select-font" },
+		{ "_Ascending", "view-sort-ascending" },
+		{ "_Descending", "view-sort-descending" },
+		{ "_Spell Check", "tools-check-spelling" },
+		{ "_Stop", "process-stop" },
+		{ "_Strikethrough", "format-text-strikethrough" },
+		{ "_Undelete", "gtk-undelete" },
+		{ "_Underline", "format-text-underline" },
+		{ "_Undo", "edit-undo" },
+		{ "_Yes", "gtk-yes" },
+		{ "_Normal Size", "zoom-original" },
+		{ "Best _Fit", "zoom-fit-best" },
+		{ "Zoom _In", "zoom-in" },
+		{ "Zoom _Out", "zoom-out" },
+	};
+
+	label_icon_map = g_hash_table_new_full(g_str_hash, g_str_equal, g_free, NULL);
+	for (gsize i = 0; i < G_N_ELEMENTS(stock_label_icons); i++) {
+		const gchar *raw = stock_label_icons[i].label;
+		gchar *icon = stock_label_icons[i].icon;
+
+		// Register both English and localized GTK 3 stock labels
+		insert_label_icon(raw, icon);
+		insert_label_icon(g_dpgettext2("gtk30", "Stock label", raw), icon);
+		insert_label_icon(g_dpgettext2("gtk30", "Stock label, navigation", raw), icon);
+		insert_label_icon(g_dgettext("gtk30", raw), icon);
+	}
+}
+
+const gchar *
+lookup_label_icon(const gchar *label)
+{
+	if (!label_icon_map || !label)
+		return NULL;
+
+	gchar buf[128];
+	if (!normalize_label(label, buf, sizeof(buf)))
+		return NULL;
+
+	const gchar *icon_name = g_hash_table_lookup(label_icon_map, buf);
+	GtkIconTheme *icon_theme = icon_name ? gtk_icon_theme_get_default() : NULL;
+	return (icon_theme && gtk_icon_theme_has_icon(icon_theme, icon_name)) ? icon_name : NULL;
+}
+
+static gboolean
+is_bluecurve_theme(GtkSettings *settings)
+{
+	const gchar *theme_env = g_getenv("GTK_THEME");
+	if (theme_env && *theme_env)
+		return g_str_has_prefix(theme_env, "Bluecurve");
+
+	if (!settings)
+		return FALSE;
+
+	gchar *theme_name = NULL;
+	g_object_get(settings, "gtk-theme-name", &theme_name, NULL);
+	const gboolean match = theme_name && g_str_has_prefix(theme_name, "Bluecurve");
+	g_free(theme_name);
+	return match;
+}
 
 G_MODULE_EXPORT void
 gtk_module_init(gint *argc, gchar ***argv)
@@ -39,119 +220,23 @@ gtk_module_init(gint *argc, gchar ***argv)
 
 	// Only activate the module when a Bluecurve theme is in use
 	GtkSettings *settings = gtk_settings_get_default();
-	const gchar *theme_env = g_getenv("GTK_THEME");
-	gchar *theme_setting = NULL;
-	const gchar *theme_name = NULL;
-
-	if (theme_env && *theme_env) {
-		theme_name = theme_env;
-	} else if (settings) {
-		g_object_get(settings, "gtk-theme-name", &theme_setting, NULL);
-		theme_name = theme_setting;
-	}
-
-	const gboolean is_bluecurve = theme_name && g_str_has_prefix(theme_name, "Bluecurve");
-	g_free(theme_setting);
-	if (!is_bluecurve)
+	if (!is_bluecurve_theme(settings))
 		return;
 
-	if (!label_icon_map) {
-		// Initialize the table which converts stock labels to icon names
-		label_icon_map = g_hash_table_new(g_str_hash, g_str_equal);
-		g_hash_table_insert(label_icon_map, "_About", "help-about");
-		g_hash_table_insert(label_icon_map, "_Add", "list-add");
-		g_hash_table_insert(label_icon_map, "_Apply", "gtk-apply");
-		g_hash_table_insert(label_icon_map, "_Bold", "format-text-bold");
-		g_hash_table_insert(label_icon_map, "_Cancel", "gtk-cancel");
-		g_hash_table_insert(label_icon_map, "_CD-ROM", "media-optical");
-		g_hash_table_insert(label_icon_map, "_Clear", "edit-clear");
-		g_hash_table_insert(label_icon_map, "_Close", "window-close");
-		g_hash_table_insert(label_icon_map, "_Convert", "gtk-convert");
-		g_hash_table_insert(label_icon_map, "C_onnect", "gtk-connect");
-		g_hash_table_insert(label_icon_map, "_Copy", "edit-copy");
-		g_hash_table_insert(label_icon_map, "C_redits", "help-about");
-		g_hash_table_insert(label_icon_map, "Cu_t", "edit-cut");
-		g_hash_table_insert(label_icon_map, "_Delete", "edit-delete");
-		g_hash_table_insert(label_icon_map, "_Discard", "gtk-discard");
-		g_hash_table_insert(label_icon_map, "_Disconnect", "gtk-disconnect");
-		g_hash_table_insert(label_icon_map, "_Execute", "system-run");
-		g_hash_table_insert(label_icon_map, "_Edit", "gtk-edit");
-		g_hash_table_insert(label_icon_map, "_File", "text-x-generic");
-		g_hash_table_insert(label_icon_map, "_Find", "edit-find");
-		g_hash_table_insert(label_icon_map, "Find and _Replace", "edit-find-replace");
-		g_hash_table_insert(label_icon_map, "_Floppy", "media-floppy");
-		g_hash_table_insert(label_icon_map, "_Fullscreen", "view-fullscreen");
-		g_hash_table_insert(label_icon_map, "_Leave Fullscreen", "view-restore");
-		g_hash_table_insert(label_icon_map, "_Bottom", "go-bottom");
-		g_hash_table_insert(label_icon_map, "_First", "go-first");
-		g_hash_table_insert(label_icon_map, "_Last", "go-last");
-		g_hash_table_insert(label_icon_map, "_Top", "go-top");
-		g_hash_table_insert(label_icon_map, "_Back", "go-previous");
-		g_hash_table_insert(label_icon_map, "_Down", "go-down");
-		g_hash_table_insert(label_icon_map, "_Forward", "go-next");
-		g_hash_table_insert(label_icon_map, "_Up", "go-up");
-		g_hash_table_insert(label_icon_map, "_Hard Disk", "drive-harddisk");
-		g_hash_table_insert(label_icon_map, "_Help", "help-contents");
-		g_hash_table_insert(label_icon_map, "_Home", "go-home");
-		g_hash_table_insert(label_icon_map, "Increase Indent", "format-indent-more");
-		g_hash_table_insert(label_icon_map, "Decrease Indent", "format-indent-less");
-		g_hash_table_insert(label_icon_map, "_Index", "gtk-index");
-		g_hash_table_insert(label_icon_map, "_Information", "dialog-information");
-		g_hash_table_insert(label_icon_map, "_Italic", "format-text-italic");
-		g_hash_table_insert(label_icon_map, "_Jump to", "go-jump");
-		g_hash_table_insert(label_icon_map, "_Network", "network-idle");
-		g_hash_table_insert(label_icon_map, "_New", "document-new");
-		g_hash_table_insert(label_icon_map, "_No", "gtk-no");
-		g_hash_table_insert(label_icon_map, "_OK", "gtk-ok");
-		g_hash_table_insert(label_icon_map, "_Open", "document-open");
-		g_hash_table_insert(label_icon_map, "Landscape", "gtk-orientation-landscape");
-		g_hash_table_insert(label_icon_map, "Portrait", "gtk-orientation-portrait");
-		g_hash_table_insert(label_icon_map, "Reverse landscape", "gtk-orientation-reverse-landscape");
-		g_hash_table_insert(label_icon_map, "Reverse portrait", "gtk-orientation-reverse-portrait");
-		g_hash_table_insert(label_icon_map, "Page Set_up", "gtk-page-setup");
-		g_hash_table_insert(label_icon_map, "_Paste", "edit-paste");
-		g_hash_table_insert(label_icon_map, "_Preferences", "gtk-preferences");
-		g_hash_table_insert(label_icon_map, "_Print", "document-print");
-		g_hash_table_insert(label_icon_map, "Print Pre_view", "document-print-preview");
-		g_hash_table_insert(label_icon_map, "_Properties", "document-properties");
-		g_hash_table_insert(label_icon_map, "_Quit", "application-exit");
-		g_hash_table_insert(label_icon_map, "_Redo", "edit-redo");
-		g_hash_table_insert(label_icon_map, "_Refresh", "view-refresh");
-		g_hash_table_insert(label_icon_map, "_Remove", "list-remove");
-		g_hash_table_insert(label_icon_map, "_Revert", "document-revert");
-		g_hash_table_insert(label_icon_map, "_Save", "document-save");
-		g_hash_table_insert(label_icon_map, "Save _As", "document-save-as");
-		g_hash_table_insert(label_icon_map, "Select _All", "edit-select-all");
-		g_hash_table_insert(label_icon_map, "_Color", "gtk-select-color");
-		g_hash_table_insert(label_icon_map, "_Font", "gtk-select-font");
-		g_hash_table_insert(label_icon_map, "_Ascending", "view-sort-ascending");
-		g_hash_table_insert(label_icon_map, "_Descending", "view-sort-descending");
-		g_hash_table_insert(label_icon_map, "_Spell Check", "tools-check-spelling");
-		g_hash_table_insert(label_icon_map, "_Stop", "process-stop");
-		g_hash_table_insert(label_icon_map, "_Strikethrough", "format-text-strikethrough");
-		g_hash_table_insert(label_icon_map, "_Undelete", "gtk-undelete");
-		g_hash_table_insert(label_icon_map, "_Underline", "format-text-underline");
-		g_hash_table_insert(label_icon_map, "_Undo", "edit-undo");
-		g_hash_table_insert(label_icon_map, "_Yes", "gtk-yes");
-		g_hash_table_insert(label_icon_map, "_Normal Size", "zoom-original");
-		g_hash_table_insert(label_icon_map, "Best _Fit", "zoom-fit-best");
-		g_hash_table_insert(label_icon_map, "Zoom _In", "zoom-in");
-		g_hash_table_insert(label_icon_map, "Zoom _Out", "zoom-out");
-	}
+	static gboolean initialized = FALSE;
+	if (initialized)
+		return;
+	initialized = TRUE;
 
-	const gchar *csd_env = g_getenv("BLUECURVE_NO_CSD");
-	if (csd_env) {
-		if (g_strcmp0(csd_env, "1") == 0)
-			no_csd = TRUE;
-		else if (g_strcmp0(csd_env, "0") != 0)
-			g_warning("Invalid option for BLUECURVE_NO_CSD environment variable.");
-	}
+	init_label_icon_map();
+	no_csd = (g_strcmp0(g_getenv("GTK_CSD"), "0") == 0);
 
 	if (settings) {
 		// Apply some settings to make GTK 3 behave more like GTK 2
 		g_object_set(
 			settings,
 			"gtk-primary-button-warps-slider", FALSE,
+			"gtk-overlay-scrolling", FALSE,
 			"gtk-button-images", TRUE,
 			"gtk-menu-images", TRUE,
 			NULL
@@ -166,7 +251,7 @@ gtk_module_init(gint *argc, gchar ***argv)
 	override_menu_item_class();
 	override_scrolled_window_class();
 	override_statusbar_class();
-	override_message_dialog_class();	
+	override_message_dialog_class();
 }
 
 G_MODULE_EXPORT const gchar *

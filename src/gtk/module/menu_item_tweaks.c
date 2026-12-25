@@ -74,11 +74,9 @@ menu_item_realize(GtkWidget *widget)
 	// a menu bar
 	if (GTK_IS_IMAGE_MENU_ITEM(widget) && !GTK_IS_MENU_BAR(gtk_widget_get_parent(widget))) {
 		GtkImageMenuItem *image_item = GTK_IMAGE_MENU_ITEM(widget);
-		const gchar *label = gtk_menu_item_get_label(GTK_MENU_ITEM(widget));
-
-		if (label && !gtk_image_menu_item_get_image(image_item)) {
+		if (!gtk_image_menu_item_get_image(image_item)) {
 			// Use our hash table to find an icon name that corresponds to our label
-			const gchar *icon_name = g_hash_table_lookup(label_icon_map, label);
+			const gchar *icon_name = lookup_label_icon(gtk_menu_item_get_label(GTK_MENU_ITEM(widget)));
 
 			if (icon_name) {
 				// If an icon name is found, set the menu item image
