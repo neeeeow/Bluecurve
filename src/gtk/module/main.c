@@ -36,6 +36,25 @@ gtk_module_init(gint *argc, gchar ***argv)
 {
 	(void)argc;
 	(void)argv;
+
+	// Only activate the module when a Bluecurve theme is in use
+	GtkSettings *settings = gtk_settings_get_default();
+	const gchar *theme_env = g_getenv("GTK_THEME");
+	gchar *theme_setting = NULL;
+	const gchar *theme_name = NULL;
+
+	if (theme_env && *theme_env) {
+		theme_name = theme_env;
+	} else if (settings) {
+		g_object_get(settings, "gtk-theme-name", &theme_setting, NULL);
+		theme_name = theme_setting;
+	}
+
+	const gboolean is_bluecurve = theme_name && g_str_has_prefix(theme_name, "Bluecurve");
+	g_free(theme_setting);
+	if (!is_bluecurve)
+		return;
+
 	if (!label_icon_map) {
 		// Initialize the table which converts stock labels to icon names
 		label_icon_map = g_hash_table_new(g_str_hash, g_str_equal);
@@ -128,7 +147,6 @@ gtk_module_init(gint *argc, gchar ***argv)
 			g_warning("Invalid option for BLUECURVE_NO_CSD environment variable.");
 	}
 
-	GtkSettings *settings = gtk_settings_get_default();
 	if (settings) {
 		// Apply some settings to make GTK 3 behave more like GTK 2
 		g_object_set(
