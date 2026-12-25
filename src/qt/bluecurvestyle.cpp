@@ -3660,6 +3660,10 @@ BluecurveStyle::pixelMetric(PixelMetric metric, const QStyleOption *opt,
 	case PM_SizeGripSize:
 		ret = 18;
 		break;
+
+	case PM_ScrollView_ScrollBarSpacing:
+		ret = 3;
+		break;
 		
 	default:
 		ret = QCommonStyle::pixelMetric(metric, opt, widget);
@@ -3881,6 +3885,7 @@ BluecurveStyle::styleHint(StyleHint sh, const QStyleOption *opt,
 	switch (sh) {
 	case SH_EtchDisabledText:
 	case SH_ScrollBar_MiddleClickAbsolutePosition:
+	case SH_ScrollView_FrameOnlyAroundContents:
 	case SH_Slider_SnapToValue:
 	case SH_PrintDialog_RightAlignButtons:
 	case SH_FontDialog_SelectAssociatedText:
