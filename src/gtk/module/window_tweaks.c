@@ -31,6 +31,8 @@ typedef struct {
 static void (*orig_window_realize)(GtkWidget *widget);
 static void window_realize(GtkWidget *widget);
 
+static void on_mnemonics_visible_change(GObject *object, GParamSpec *pspec, gpointer user_data);
+static gboolean restore_mnemonics_visible(gpointer user_data);
 static void disable_csd(GtkWindow *window);
 static void csd_titlebar_foreach(GtkWidget *widget, gpointer data);
 static void tweak_headerbar(GtkHeaderBar *bar, GtkWindow *window);
@@ -54,9 +56,44 @@ override_window_class(void)
 static void
 window_realize(GtkWidget *widget)
 {
-	disable_csd(GTK_WINDOW(widget));
+	GtkWindow *window = GTK_WINDOW(widget);
+
+	if (no_csd)
+		disable_csd(window);
+
+	// Force mnemonics to always be displayed
+	gtk_window_set_mnemonics_visible(window, TRUE);
+	if (!g_signal_handler_find(window, G_SIGNAL_MATCH_FUNC, 0, 0, NULL,
+	                           G_CALLBACK(on_mnemonics_visible_change), NULL))
+		g_signal_connect(window, "notify::mnemonics-visible",
+		                 G_CALLBACK(on_mnemonics_visible_change), NULL);
 
 	orig_window_realize(widget);
+}
+
+static gboolean
+restore_mnemonics_visible(gpointer user_data)
+{
+	GtkWindow *window = GTK_WINDOW(user_data);
+	g_object_set_data(G_OBJECT(window), "bluecurve-mnemonics-idle", NULL);
+	if (!gtk_widget_in_destruction(GTK_WIDGET(window)))
+		gtk_window_set_mnemonics_visible(window, TRUE);
+	return G_SOURCE_REMOVE;
+}
+
+static void
+on_mnemonics_visible_change(GObject *object, GParamSpec *pspec, gpointer user_data)
+{
+	(void)pspec;
+	(void)user_data;
+
+	GtkWindow *window = GTK_WINDOW(object);
+	if (!gtk_window_get_mnemonics_visible(window) &&
+	    !g_object_get_data(object, "bluecurve-mnemonics-idle")) {
+		g_object_set_data(object, "bluecurve-mnemonics-idle", GINT_TO_POINTER(1));
+		g_idle_add_full(G_PRIORITY_HIGH_IDLE, restore_mnemonics_visible,
+		                g_object_ref(window), g_object_unref);
+	}
 }
 
 static void

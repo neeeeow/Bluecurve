@@ -28,6 +28,7 @@
 
 // Hash tables for mapping labels to icon names
 GHashTable *label_icon_map = NULL;
+gboolean no_csd = FALSE;
 
 G_MODULE_EXPORT void
 gtk_module_init(gint *argc, gchar ***argv)
@@ -121,10 +122,12 @@ gtk_module_init(gint *argc, gchar ***argv)
 	const gchar *csd_env = g_getenv("BLUECURVE_NO_CSD");
 	if (csd_env) {
 		if (g_strcmp0(csd_env, "1") == 0)
-			override_window_class();
+			no_csd = TRUE;
 		else if (g_strcmp0(csd_env, "0") != 0)
-			g_warning("Invalid option for BLUECURVE_NO_CSD environment variable.");		
+			g_warning("Invalid option for BLUECURVE_NO_CSD environment variable.");
 	}
+
+	override_window_class();
 	override_image_class();
 	override_button_class();
 	override_menu_item_class();
