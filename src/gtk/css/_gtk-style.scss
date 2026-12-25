@@ -1547,14 +1547,14 @@ placessidebar {
 }
 
 @if $gtk-version == 3 {
-	scrolledwindow:not(.external-scrollbars),
-	placessidebar:not(.external-scrollbars) {
+	scrolledwindow:not(.gtk2scrolledwindow),
+	placessidebar:not(.gtk2scrolledwindow) {
 		-GtkScrolledWindow-scrollbar-spacing: 0;
 	}
 
 	// Classes used by our module to provide GTK 2 style scroll windows
-	scrolledwindow.external-scrollbars,
-	placessidebar.external-scrollbars {
+	scrolledwindow.gtk2scrolledwindow,
+	placessidebar.gtk2scrolledwindow {
 		border: none;
 		-GtkScrolledWindow-scrollbar-spacing: 3;
 	}
@@ -1565,18 +1565,18 @@ placessidebar {
 	}
 
 	// Adjust the scrollbar margins (but only if the plugin isn't loaded!)
-	scrolledwindow:not(.external-scrollbars) scrollbar.horizontal,
-	placessidebar:not(.external-scrollbars) scrollbar.horizontal {
+	scrolledwindow:not(.gtk2scrolledwindow) scrollbar.horizontal,
+	placessidebar:not(.gtk2scrolledwindow) scrollbar.horizontal {
 		margin: 0px -1px -1px -1px;
 	}
 
-	scrolledwindow:not(.external-scrollbars) scrollbar.vertical,
-	placessidebar:not(.external-scrollbars) scrollbar.vertical {
+	scrolledwindow:not(.gtk2scrolledwindow) scrollbar.vertical,
+	placessidebar:not(.gtk2scrolledwindow) scrollbar.vertical {
 		margin: -1px -1px -1px 0px;
 	}
 
-	scrolledwindow:not(.external-scrollbars) scrollbar.vertical:dir(rtl),
-	placessidebar:not(.external-scrollbars) scrollbar.vertical:dir(rtl) {
+	scrolledwindow:not(.gtk2scrolledwindow) scrollbar.vertical:dir(rtl),
+	placessidebar:not(.gtk2scrolledwindow) scrollbar.vertical:dir(rtl) {
 		margin: -1px 0px -1px -1px;
 	}
 } @else {
@@ -1596,8 +1596,8 @@ junction {
 }
 
 @if $gtk-version == 3 {
-	scrolledwindow.external-scrollbars junction,
-	placessidebar.external-scrollbars junction {
+	scrolledwindow.gtk2scrolledwindow junction,
+	placessidebar.gtk2scrolledwindow junction {
 		background-color: transparent;
 	}
 }
@@ -1612,7 +1612,7 @@ notebook scrolledwindow.frame {
 }
 
 @if $gtk-version == 3 {
-	notebook scrolledwindow.frame.external-scrollbars {
+	notebook scrolledwindow.frame.gtk2scrolledwindow {
 		margin-top: 0;
 		border: none;
 	}

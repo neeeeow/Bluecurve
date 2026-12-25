@@ -111,7 +111,7 @@ scrolled_window_constructed(GObject *obj)
 {
 	orig_scrolled_window_constructed(obj);
 	gtk_scrolled_window_set_overlay_scrolling(GTK_SCROLLED_WINDOW(obj), FALSE);
-	gtk_style_context_add_class(gtk_widget_get_style_context(GTK_WIDGET(obj)), "external-scrollbars"); // class to identify our custom scrolledwindow
+	gtk_style_context_add_class(gtk_widget_get_style_context(GTK_WIDGET(obj)), "gtk2scrolledwindow"); // class to identify our custom scrolledwindow
 }
 
 static void

@@ -34,19 +34,19 @@
 	background-color: $theme_selected_bg_color;
 }
 
-.caja-notebook scrolledwindow:not(.external-scrollbars) scrollbar.horizontal {
+.caja-notebook scrolledwindow:not(.gtk2scrolledwindow) scrollbar.horizontal {
 	margin: 0px -1px 0px -1px;
 }
 
-.caja-notebook scrolledwindow:not(.external-scrollbars) scrollbar.vertical {
+.caja-notebook scrolledwindow:not(.gtk2scrolledwindow) scrollbar.vertical {
 	margin: -1px -1px 0px 0px;
 }
 
-.caja-notebook scrolledwindow:not(.external-scrollbars) scrollbar.vertical:dir(rtl) {
+.caja-notebook scrolledwindow:not(.gtk2scrolledwindow) scrollbar.vertical:dir(rtl) {
 	margin: -1px 0px 0px -1px;
 }
 
-.caja-notebook scrolledwindow.external-scrollbars {
+.caja-notebook scrolledwindow.gtk2scrolledwindow {
 	padding-bottom: 1px;
 }
 
@@ -78,7 +78,7 @@
 // Thunar
 // ********************************************
 
-.thunar scrolledwindow.shortcuts-pane:not(.external-scrollbars),
+.thunar scrolledwindow.shortcuts-pane:not(.gtk2scrolledwindow),
 .thunar scrolledwindow.shortcuts-pane.content-frame {
 	border: 1px solid $medium_border_color;
 }
@@ -87,7 +87,7 @@
 	padding-right: 1px;
 }
 
-.thunar notebook scrolledwindow.external-scrollbars {
+.thunar notebook scrolledwindow.gtk2scrolledwindow {
 	padding-bottom: 1px;
 }
 
@@ -99,15 +99,15 @@
 	padding-left: 1px;
 }
 
-.thunar notebook scrolledwindow:not(.external-scrollbars) scrollbar.horizontal {
+.thunar notebook scrolledwindow:not(.gtk2scrolledwindow) scrollbar.horizontal {
 	margin: 0px 0px -1px 0px;
 	padding-bottom: 1px;
 }
 
-.thunar notebook scrolledwindow:not(.external-scrollbars) scrollbar.vertical {
+.thunar notebook scrolledwindow:not(.gtk2scrolledwindow) scrollbar.vertical {
 	margin: 0px -1px 0px 0px;
 }
 
-.thunar notebook scrolledwindow:not(.external-scrollbars) scrollbar.vertical:dir(rtl) {
+.thunar notebook scrolledwindow:not(.gtk2scrolledwindow) scrollbar.vertical:dir(rtl) {
 	margin: 0px 0px 0px -1px;
 }
