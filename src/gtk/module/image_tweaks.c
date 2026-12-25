@@ -28,9 +28,16 @@ static gboolean image_draw(GtkWidget *widget, cairo_t *cr);
 
 static gboolean has_css_background(GtkWidget *widget, const GtkStateFlags state);
 
+static GtkIconSize button_icon_size = GTK_ICON_SIZE_INVALID;
+
 void
 override_image_class(void)
 {
+	// Register a 20x20 icon size for GTK_ICON_SIZE_BUTTON overrides
+	G_GNUC_BEGIN_IGNORE_DEPRECATIONS
+	button_icon_size = gtk_icon_size_register("bluecurve-button", 20, 20);
+	G_GNUC_END_IGNORE_DEPRECATIONS
+
 	// Override the GtkImage class
 	GtkWidgetClass *image_class = GTK_WIDGET_CLASS(g_type_class_ref(GTK_TYPE_IMAGE));
 
@@ -48,6 +55,8 @@ override_image_class(void)
 static void
 image_realize(GtkWidget *widget)
 {
+	gtk_style_context_add_class(gtk_widget_get_style_context(widget), "gtk2image");
+
 	if (!has_css_background(widget, gtk_widget_get_state_flags(widget))) {
 		// We must not override the icon size if a custom CSS background is set
 		GtkImage *image = GTK_IMAGE(widget);
@@ -57,7 +66,7 @@ image_realize(GtkWidget *widget)
 		g_object_get(image, "icon-size", &icon_size, "pixel-size", &pixel_size, NULL);
 		if (icon_size == GTK_ICON_SIZE_BUTTON && pixel_size == -1)
 			// We should only override the icon size if no explicit pixel size has been set
-			gtk_image_set_pixel_size(image, 20);
+			g_object_set(image, "icon-size", button_icon_size, NULL);
 	}
 	
 	orig_image_realize(widget);

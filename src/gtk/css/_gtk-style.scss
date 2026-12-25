@@ -146,11 +146,18 @@ window:disabled {
 	background-color: $insensitive_bg_color;
 }
 
-@if $gtk-version == 4 {
-	// ********************************************
-	// Disabled icon effects
-	// ********************************************
+// ********************************************
+// Disabled icon effects
+// ********************************************
 
+@if $gtk-version == 3 {
+	// In GTK 3, we only apply the effects if the module hasn't been loaded, as otherwise
+	// our module will handle disabled effects for us.
+	image:not(.gtk2image):disabled,
+	treeview.view.image:disabled {
+		-gtk-icon-effect: dim;
+	}
+} @else {
 	image:disabled,
 	button:disabled image,
 	spinbutton button:disabled image,
