@@ -36,8 +36,7 @@ static void csd_titlebar_foreach(GtkWidget *widget, gpointer data);
 static void tweak_headerbar(GtkHeaderBar *bar, GtkWindow *window);
 static void headerbar_state_free(gpointer data);
 static void update_window_title(HeaderBarState *state);
-static void on_headerbar_title_change(GObject *object, GParamSpec *pspec, gpointer user_data);
-static void on_headerbar_subtitle_change(GObject *object, GParamSpec *pspec, gpointer user_data);
+static void on_headerbar_text_change(GObject *object, GParamSpec *pspec, gpointer user_data);
 
 void
 override_window_class(void)
@@ -68,18 +67,15 @@ disable_csd(GtkWindow *window)
 	*/
 
 	// libhandy and Firefox windows do not support disabling CSDs, so we need to check for that
-	GType MozContainer_type = g_type_from_name("MozContainer");
-	GType HdyWindow_type = g_type_from_name("HdyWindow");
-
-	if (MozContainer_type) {
+	if (g_type_from_name("MozContainer"))
 		return;
-	} else if (HdyWindow_type) {
+
+	if (g_type_from_name("HdyWindow")) {
 		GtkStyleContext *context = gtk_widget_get_style_context(GTK_WIDGET(window));
-		if (gtk_style_context_has_class(context, "unified")) {
+		if (gtk_style_context_has_class(context, "unified"))
 			// libhandy windows *always* have the unified class, so if we detect the HdyWindow type
 			// and the window has the unified class, it's most likely a libhandy window
 			return;
-		}
 	}
 
 	GtkWidget *titlebar = gtk_window_get_titlebar(window);
@@ -181,8 +177,8 @@ tweak_headerbar(GtkHeaderBar *bar, GtkWindow *window)
 		if (headerbar_subtitle)
 			gtk_header_bar_set_subtitle(bar, NULL);
 
-		state->title_change_handler = g_signal_connect(bar, "notify::title", G_CALLBACK(on_headerbar_title_change), state);
-		state->subtitle_change_handler = g_signal_connect(bar, "notify::subtitle", G_CALLBACK(on_headerbar_subtitle_change), state);
+		state->title_change_handler = g_signal_connect(bar, "notify::title", G_CALLBACK(on_headerbar_text_change), state);
+		state->subtitle_change_handler = g_signal_connect(bar, "notify::subtitle", G_CALLBACK(on_headerbar_text_change), state);
 	}
 }
 
@@ -193,76 +189,51 @@ update_window_title(HeaderBarState *state)
 		return;
 
 	const gchar *app_name = g_get_application_name();
-	gboolean append_app = app_name && g_strcmp0(state->title, app_name) != 0;
-	gchar *window_name = NULL;
+	GString *window_name = g_string_new(NULL);
 
-	if (state->title && state->subtitle) {
-		if (append_app)
-			window_name = g_strconcat(state->title, " (", state->subtitle, ") - ", app_name, NULL);
-		else
-			window_name = g_strconcat(state->title, " (", state->subtitle, ")", NULL);
-	} else if (state->title) {
-		if (append_app)
-			window_name = g_strconcat(state->title, " - ", app_name, NULL);
-		else
-			window_name = g_strdup(state->title);
-	} else if (state->subtitle) {
-		if (app_name)
-			window_name = g_strconcat(state->subtitle, " - ", app_name, NULL);
-		else
-			window_name = g_strdup(state->subtitle);
-	} else if (app_name) {
-		window_name = g_strdup(app_name);
+	if (state->title && state->subtitle)
+		g_string_printf(window_name, "%s (%s)", state->title, state->subtitle);
+	else if (state->title)
+		g_string_append(window_name, state->title);
+	else if (state->subtitle)
+		g_string_append(window_name, state->subtitle);
+
+	if (app_name && g_strcmp0(state->title, app_name) != 0) {
+		if (window_name->len > 0)
+			g_string_append(window_name, " - ");
+		g_string_append(window_name, app_name);
 	}
 
-	if (window_name) {
-		gtk_window_set_title(state->window, window_name);
-		g_free(window_name);
-	}
+	if (window_name->len > 0)
+		gtk_window_set_title(state->window, window_name->str);
+
+	g_string_free(window_name, TRUE);
 }
 
 static void
-on_headerbar_title_change(GObject *object, GParamSpec *pspec, gpointer user_data)
+on_headerbar_text_change(GObject *object, GParamSpec *pspec, gpointer user_data)
 {
-	(void)pspec;
-
 	GtkHeaderBar *bar = GTK_HEADER_BAR(object);
 	HeaderBarState *state = user_data;
 
 	if (!state || !state->window)
 		return;
 
-	const gchar *title = gtk_header_bar_get_title(bar);
-	g_free(state->title);
-	state->title = g_strdup(title);
+	const gboolean is_title = (g_strcmp0(pspec->name, "title") == 0);
+	const gchar *text = is_title ? gtk_header_bar_get_title(bar) : gtk_header_bar_get_subtitle(bar);
+	gchar **field = is_title ? &state->title : &state->subtitle;
+
+	g_free(*field);
+	*field = g_strdup(text);
 	update_window_title(state);
 
-	if (title) {
-		g_signal_handler_block(bar, state->title_change_handler);
-		gtk_header_bar_set_title(bar, NULL);
-		g_signal_handler_unblock(bar, state->title_change_handler);
-	}
-}
-
-static void
-on_headerbar_subtitle_change(GObject *object, GParamSpec *pspec, gpointer user_data)
-{
-	(void)pspec;
-
-	GtkHeaderBar *bar = GTK_HEADER_BAR(object);
-	HeaderBarState *state = user_data;
-
-	if (!state || !state->window)
-		return;
-
-	const gchar *subtitle = gtk_header_bar_get_subtitle(bar);
-	g_free(state->subtitle);
-	state->subtitle = g_strdup(subtitle);
-	update_window_title(state);
-
-	if (subtitle) {
-		g_signal_handler_block(bar, state->subtitle_change_handler);
-		gtk_header_bar_set_subtitle(bar, NULL);
-		g_signal_handler_unblock(bar, state->subtitle_change_handler);
+	if (text) {
+		const gulong handler = is_title ? state->title_change_handler : state->subtitle_change_handler;
+		g_signal_handler_block(bar, handler);
+		if (is_title)
+			gtk_header_bar_set_title(bar, NULL);
+		else
+			gtk_header_bar_set_subtitle(bar, NULL);
+		g_signal_handler_unblock(bar, handler);
 	}
 }

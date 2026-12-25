@@ -43,6 +43,7 @@ static gboolean scrolled_window_draw(GtkWidget *widget, cairo_t *cr);
 
 static void push_content_frame_context(GtkStyleContext *context);
 static gboolean get_content_border(GtkWidget *widget, GtkBorder *border);
+static void add_preferred_size(gint *minimum, gint *natural, const gint delta);
 
 void
 override_scrolled_window_class(void)
@@ -114,18 +115,22 @@ scrolled_window_constructed(GObject *obj)
 }
 
 static void
+add_preferred_size(gint *minimum, gint *natural, const gint delta)
+{
+	if (minimum)
+		*minimum += delta;
+	if (natural)
+		*natural += delta;
+}
+
+static void
 scrolled_window_get_preferred_width(GtkWidget *widget, gint *minimum_width, gint *natural_width)
 {
 	orig_scrolled_window_get_preferred_width(widget, minimum_width, natural_width);
 
 	GtkBorder border;
-	if (get_content_border(widget, &border)) {
-		const gint border_w = border.left + border.right;
-		if (minimum_width)
-			*minimum_width += border_w;
-		if (natural_width)
-			*natural_width += border_w;
-	}
+	if (get_content_border(widget, &border))
+		add_preferred_size(minimum_width, natural_width, border.left + border.right);
 }
 
 static void
@@ -134,13 +139,8 @@ scrolled_window_get_preferred_height(GtkWidget *widget, gint *minimum_height, gi
 	orig_scrolled_window_get_preferred_height(widget, minimum_height, natural_height);
 
 	GtkBorder border;
-	if (get_content_border(widget, &border)) {
-		const gint border_h = border.top + border.bottom;
-		if (minimum_height)
-			*minimum_height += border_h;
-		if (natural_height)
-			*natural_height += border_h;
-	}
+	if (get_content_border(widget, &border))
+		add_preferred_size(minimum_height, natural_height, border.top + border.bottom);
 }
 
 static void
@@ -152,13 +152,8 @@ scrolled_window_get_preferred_width_for_height(GtkWidget *widget, gint height, g
 
 	orig_scrolled_window_get_preferred_width_for_height(widget, inner_height, minimum_width, natural_width);
 
-	if (has_border) {
-		const gint border_w = border.left + border.right;
-		if (minimum_width)
-			*minimum_width += border_w;
-		if (natural_width)
-			*natural_width += border_w;
-	}
+	if (has_border)
+		add_preferred_size(minimum_width, natural_width, border.left + border.right);
 }
 
 static void
@@ -170,13 +165,8 @@ scrolled_window_get_preferred_height_for_width(GtkWidget *widget, gint width, gi
 
 	orig_scrolled_window_get_preferred_height_for_width(widget, inner_width, minimum_height, natural_height);
 
-	if (has_border) {
-		const gint border_h = border.top + border.bottom;
-		if (minimum_height)
-			*minimum_height += border_h;
-		if (natural_height)
-			*natural_height += border_h;
-	}
+	if (has_border)
+		add_preferred_size(minimum_height, natural_height, border.top + border.bottom);
 }
 
 static void

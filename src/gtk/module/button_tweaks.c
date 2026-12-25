@@ -31,7 +31,7 @@ override_button_class(void)
 {
 	GtkWidgetClass *button_class = GTK_WIDGET_CLASS(g_type_class_ref(GTK_TYPE_BUTTON));
 	orig_button_realize = button_class->realize;
-	button_class->realize = button_realize;  // no cast needed
+	button_class->realize = button_realize;
 	g_type_class_unref(button_class);
 }
 
@@ -49,7 +49,7 @@ button_realize(GtkWidget *widget)
 			g_signal_connect(button, "notify::label", G_CALLBACK(on_button_label_change), NULL);
 	}
 
-	orig_button_realize(widget);  // no cast needed
+	orig_button_realize(widget);
 }
 
 static void

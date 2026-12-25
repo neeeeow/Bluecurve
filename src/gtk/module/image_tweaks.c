@@ -109,9 +109,11 @@ image_draw(GtkWidget *widget, cairo_t *cr)
 	if (pixbuf) {
 		// Apply GTK 2 style saturate/pixelate effects
 		gdk_pixbuf_saturate_and_pixelate(pixbuf, pixbuf, insensitive ? 0.8f : 1.2f, insensitive);
+		cairo_save(cr);
 		cairo_scale(cr, 1.0 / scale, 1.0 / scale);
 		gdk_cairo_set_source_pixbuf(cr, pixbuf, 0, 0);
 		cairo_paint(cr);
+		cairo_restore(cr);
 		g_object_unref(pixbuf);
 	}
 

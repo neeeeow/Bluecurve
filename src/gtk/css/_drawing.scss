@@ -882,3 +882,66 @@
 
 	@return $layers;
 }
+
+// ---------------------------------------------------------------------------
+// Statusbar resize grip (ported from Bluecurve GTK 2 engine draw_resize_grip)
+// ---------------------------------------------------------------------------
+
+@function _drawGripDiagonal($layers, $color, $x1, $y1, $x2, $y2, $size, $rtl) {
+	$dx: if($x2 >= $x1, 1, -1);
+	$dy: if($y2 >= $y1, 1, -1);
+	$steps: abs($x2 - $x1);
+
+	@for $i from 0 through $steps {
+		$px: $x1 + $i * $dx;
+		$py: $y1 + $i * $dy;
+
+		@if $px >= 0 and $px < $size and $py >= 0 and $py < $size {
+			$css-x: if($rtl, #{$px + 1}px, unquote("calc(100% - #{$size - $px}px)"));
+			$css-y: unquote("calc(100% - #{$size - $py}px)");
+			$layers: append($layers, drawPoint($color, $css-x, $css-y), comma);
+		}
+	}
+
+	@return $layers;
+}
+
+@function resizeGripBackground($size: 18, $rtl: false) {
+	$layers: ();
+
+	@if not $rtl {
+		// GDK_WINDOW_EDGE_SOUTH_EAST
+		$xi: 0;
+		$yi: 0;
+
+		@while $xi < ($size - 3) {
+			$layers: _drawGripDiagonal($layers, $grab_light_color, $xi, $size, $size, $yi, $size, false);
+
+			$xi: $xi + 1;
+			$yi: $yi + 1;
+
+			$layers: _drawGripDiagonal($layers, $grab_dark_color, $xi, $size, $size, $yi, $size, false);
+
+			$xi: $xi + 3;
+			$yi: $yi + 3;
+		}
+	} @else {
+		// GDK_WINDOW_EDGE_SOUTH_WEST
+		$xi: $size;
+		$yi: 0;
+
+		@while $xi > 3 {
+			$layers: _drawGripDiagonal($layers, $grab_dark_color, 0, $yi, $xi, $size, $size, true);
+
+			$xi: $xi - 1;
+			$yi: $yi + 1;
+
+			$layers: _drawGripDiagonal($layers, $grab_light_color, 0, $yi, $xi, $size, $size, true);
+
+			$xi: $xi - 3;
+			$yi: $yi + 3;
+		}
+	}
+
+	@return append($layers, $theme_bg_color, comma);
+}
