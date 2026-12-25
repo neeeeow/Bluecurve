@@ -1,30 +1,28 @@
-/**
- * Bluecurve GTK 3/4 theme
- * CSS rules for other applications.
- *
- * Copyright (C) 2024-2027 | neeeeow
- * https://github.com/neeeeow/Bluecurve
- *
- * This program is free software: you can redistribute it and/or modify
- * it under the terms of the GNU General Public License as published by
- * the Free Software Foundation, either version 3 of the License, or
- * (at your option) any later version.
- *
- * This program is distributed in the hope that it will be useful,
- * but WITHOUT ANY WARRANTY; without even the implied warranty of
- * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
- * GNU General Public License for more details.
- *
- * You should have received a copy of the GNU General Public License
- * along with this program.  If not, see <https://www.gnu.org/licenses/>.
- */
+// Bluecurve GTK 3/4 theme
+// CSS rules for other applications.
+//
+// Copyright (C) 2024-2027 | neeeeow
+// https://github.com/neeeeow/Bluecurve
+//
+// This program is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// This program is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 @import 'colors';
 @import 'drawing';
 
-/**********************************************/
-/* Caja */
-/**********************************************/
+// ********************************************
+// Caja
+// ********************************************
 
 .caja-desktop.view *:selected,
 .caja-notebook scrolledwindow .view *:selected {
@@ -36,47 +34,52 @@
 	background-color: $theme_selected_bg_color;
 }
 
-.caja-notebook scrolledwindow scrollbar.horizontal {
+.caja-notebook scrolledwindow:not(.external-scrollbars) scrollbar.horizontal {
 	margin: 0px -1px 0px -1px;
 }
 
-.caja-notebook scrolledwindow scrollbar.vertical {
+.caja-notebook scrolledwindow:not(.external-scrollbars) scrollbar.vertical {
 	margin: -1px -1px 0px 0px;
 }
 
-.caja-notebook scrolledwindow scrollbar.vertical:dir(rtl) {
+.caja-notebook scrolledwindow:not(.external-scrollbars) scrollbar.vertical:dir(rtl) {
 	margin: -1px 0px 0px -1px;
 }
 
+.caja-notebook scrolledwindow.external-scrollbars {
+	padding-bottom: 1px;
+}
+
 .caja-pathbar button.slider-button > image {
-	margin: 0 3px 0 2px; /* Caja ignores horizontal pathbar paddding for some reason... */
+	margin: 0 3px 0 2px; // Caja ignores horizontal pathbar paddding for some reason...
 }
 
 .caja-side-pane > .horizontal > button > box > image {
 	-gtk-icon-transform: scale(0);
-	background: compactDownChevron($button_icon_color);
+	background: compactDownArrow($button_icon_color);
 }
 
 .caja-side-pane > .horizontal > button:hover > box > image,
 .caja-side-pane > .horizontal > button:checked > box > image,
 .caja-side-pane > .horizontal > button:active > box > image,
 .caja-side-pane > .horizontal > button:active:focus > box > image {
-	background: compactDownChevron($button_icon_hover_color);
+	background: compactDownArrow($button_icon_hover_color);
 }
 
 .caja-side-pane > .horizontal > button:disabled > box > image {
-	background: compactDownChevron($button_icon_disabled_color, $shadow: $button_icon_shadow_color);
+	background: compactDownArrow($button_icon_disabled_color, $shadow: $button_icon_shadow_color);
 }
 
-.caja-side-pane > notebook > stack > widget.view > box.vertical { /* Caja sidebar information view */
+.caja-side-pane > notebook > stack > widget.view > box.vertical { // Caja sidebar information view
 	background-color: $theme_bg_color;
 }
 
-/**********************************************/
-/* Thunar */
-/**********************************************/
+// ********************************************
+// Thunar
+// ********************************************
 
-.thunar scrolledwindow.shortcuts-pane {
+.thunar scrolledwindow.shortcuts-pane:not(.external-scrollbars),
+.thunar scrolledwindow.shortcuts-pane.content-frame {
 	border: 1px solid $medium_border_color;
 }
 
@@ -84,17 +87,27 @@
 	padding-right: 1px;
 }
 
-.thunar notebook scrollbar.horizontal {
-	margin: -3px 0px -1px 0px;
+.thunar notebook scrolledwindow.external-scrollbars {
 	padding-bottom: 1px;
 }
 
 .thunar notebook scrollbar.vertical {
-	margin: -1px -1px 0px -3px;
 	padding-right: 1px;
 }
 
 .thunar notebook scrollbar.vertical:dir(rtl) {
-	margin: -1px -4px 0px -1px;
 	padding-left: 1px;
+}
+
+.thunar notebook scrolledwindow:not(.external-scrollbars) scrollbar.horizontal {
+	margin: 0px 0px -1px 0px;
+	padding-bottom: 1px;
+}
+
+.thunar notebook scrolledwindow:not(.external-scrollbars) scrollbar.vertical {
+	margin: 0px -1px 0px 0px;
+}
+
+.thunar notebook scrolledwindow:not(.external-scrollbars) scrollbar.vertical:dir(rtl) {
+	margin: 0px 0px 0px -1px;
 }

@@ -11,7 +11,7 @@ function(bluecurve_compile_scss INPUT OUTPUT)
   add_custom_command(
     OUTPUT "${OUTPUT}"
     COMMAND ${CMAKE_COMMAND} -E make_directory "${OUTPUT_DIR}"
-    COMMAND "${SASSC_EXECUTABLE}" -t expanded -I "${CMAKE_CURRENT_SOURCE_DIR}" "${INPUT}" "${OUTPUT}"
+    COMMAND "${SASSC_EXECUTABLE}" -t compact -I "${CMAKE_CURRENT_SOURCE_DIR}" "${INPUT}" "${OUTPUT}"
     DEPENDS "${INPUT}" ${ARG_DEPENDS}
     COMMENT "Compiling ${OUTPUT}"
     VERBATIM

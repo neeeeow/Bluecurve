@@ -1,32 +1,30 @@
-/**
- * Bluecurve GTK 3/4 theme
- * CSS rules for MATE UI elements.
- *
- * Copyright (C) 2024-2027 | neeeeow
- * https://github.com/neeeeow/Bluecurve
- *
- * This program is free software: you can redistribute it and/or modify
- * it under the terms of the GNU General Public License as published by
- * the Free Software Foundation, either version 3 of the License, or
- * (at your option) any later version.
- *
- * This program is distributed in the hope that it will be useful,
- * but WITHOUT ANY WARRANTY; without even the implied warranty of
- * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
- * GNU General Public License for more details.
- *
- * You should have received a copy of the GNU General Public License
- * along with this program.  If not, see <https://www.gnu.org/licenses/>.
- */
+// Bluecurve GTK 3/4 theme
+// CSS rules for MATE UI elements.
+//
+// Copyright (C) 2024-2027 | neeeeow
+// https://github.com/neeeeow/Bluecurve
+//
+// This program is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// This program is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 @import 'colors';
 @import 'drawing';
 
-/********************************************/
-/*  Set padding in main panels             */
-/******************************************/
+// ******************************************
+// Set padding in main panels
+// ****************************************
 
-/* Set menu bar padding to 0 */
+// Set menu bar padding to 0
 .mate-panel-menu-bar menubar {
 	padding: 0px;
 	background-image: none;
@@ -61,14 +59,14 @@ PanelToplevel.mate-panel-menu-bar.vertical.right > grid {
 	border-color: $medium_border_color;
 }
 
-/* Classic icon style */
+// Classic icon style
 .mate-panel-menu-bar {
 	-PanelMenuBar-icon-visible: true;
 }
 
-/*********************************************/
-/* Panel buttons */
-/*********************************************/
+// *******************************************
+// Panel buttons
+// *******************************************
 
 .mate-panel-menu-bar #tasklist-button,
 #PanelApplet > #showdesktop-button.toggle image {
@@ -103,9 +101,9 @@ PanelToplevel.mate-panel-menu-bar.vertical.right > grid {
 	box-shadow: inset 1px 1px $box_shadow_dark_color, inset -1px -1px $box_shadow_light_color;
 }
 
-/*****************************************/
-/*  Tasklist button padding  */
-/*****************************************/
+// ***************************************
+// Tasklist button padding
+// ***************************************
 
 #tasklist-button box {
 	margin-right: 16px;
@@ -120,18 +118,18 @@ PanelToplevel.mate-panel-menu-bar.vertical.right > grid {
 	margin-left: -1px;
 }
 
-/******************************************/
-/* Show desktop button applet             */
-/******************************************/
+// ****************************************
+// Show desktop button applet
+// ****************************************
 
 #PanelApplet > #showdesktop-button image,
 #PanelApplet > #showdesktop-button.toggle image {
 	padding: 0px 3px 0px 3px;
 }
 
-/******************************************/
-/*   Popup window    */
-/******************************************/
+// ****************************************
+// Popup window
+// ****************************************
 
 #MatePanelPopupWindow {
 	background-color: $theme_bg_color;
@@ -144,14 +142,14 @@ PanelToplevel.mate-panel-menu-bar.vertical.right > grid {
 	border-style: none;
 }
 
-/* Weird, this sets the border color of the clockmap */
+// Weird, this sets the border color of the clockmap
 #MatePanelPopupWindow > frame > box > box > box > widget {
 	color: $border_color;
 }
 
-/******************************************/
-/*   Slider applet    */
-/******************************************/
+// ****************************************
+// Slider applet
+// ****************************************
 
 .mate-panel-applet-slider {
 	background: transparent;
@@ -175,9 +173,9 @@ PanelToplevel.mate-panel-menu-bar.vertical.right > grid {
 	color: $theme_fg_color;
 }
 
-/******************************************/
-/*   Advanced MATE menu    */
-/******************************************/
+// ****************************************
+// Advanced MATE menu
+// ****************************************
 
 #mate-menu {
 	border: 1px solid $border_color;
@@ -194,13 +192,18 @@ PanelToplevel.mate-panel-menu-bar.vertical.right > grid {
 	box-shadow: inset 1px 1px $frame_groove_color, 1px 1px $frame_groove_color;
 }
 
+#mate-menu scrolledwindow.content-frame {
+	border: none;
+	box-shadow: none;
+}
+
 #mate-menu entry {
 	margin: 3px 0px;
 }
 
-/******************************************/
-/*   Brisk menu     */
-/******************************************/
+// ****************************************
+// Brisk menu
+// ****************************************
 
 .brisk-menu > box {
 	border: 1px solid $border_color;
@@ -224,9 +227,9 @@ PanelToplevel.mate-panel-menu-bar.vertical.right > grid {
 	box-shadow: none;
 }
 
-/******************************************/
-/*   Lock screen    */
-/******************************************/
+// ****************************************
+// Lock screen
+// ****************************************
 
 .lock-dialog frame {
 	background-color: $theme_bg_color;
@@ -241,14 +244,14 @@ PanelToplevel.mate-panel-menu-bar.vertical.right > grid {
 	border: 0;
 }
 
-/* Set workspace switcher accent color */
+// Set workspace switcher accent color
 PanelApplet.wnck-applet .wnck-pager:selected {
 	background-color: $theme_selected_bg_color;
 }
 
-/******************************************/
-/*   Panel separator image    */
-/******************************************/
+// ****************************************
+// Panel separator image
+// ****************************************
 MatePanelAppletFrameDBus > MatePanelAppletFrameDBus {
 	-gtk-icon-source: none;
 	background: matePanelSeparatorBackground($theme_bg_color);

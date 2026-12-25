@@ -1,23 +1,21 @@
-/**
- * Bluecurve GTK 3/4 theme
- * Reusable widget graphic helpers built on drawPoint, drawLine, and drawRect
- *
- * Copyright (C) 2024-2027 | neeeeow
- * https://github.com/neeeeow/Bluecurve
- *
- * This program is free software: you can redistribute it and/or modify
- * it under the terms of the GNU General Public License as published by
- * the Free Software Foundation, either version 3 of the License, or
- * (at your option) any later version.
- *
- * This program is distributed in the hope that it will be useful,
- * but WITHOUT ANY WARRANTY; without even the implied warranty of
- * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
- * GNU General Public License for more details.
- *
- * You should have received a copy of the GNU General Public License
- * along with this program.  If not, see <https://www.gnu.org/licenses/>.
- */
+// Bluecurve GTK 3/4 theme
+// Reusable widget graphic helpers built on drawPoint, drawLine, and drawRect
+//
+// Copyright (C) 2024-2027 | neeeeow
+// https://github.com/neeeeow/Bluecurve
+//
+// This program is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// This program is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 @import 'colors';
 @import 'functions';
@@ -655,10 +653,10 @@
 }
 
 // ---------------------------------------------------------------------------
-// Chevron arrows (combobox, popup buttons, slider buttons, notebook tabs, Caja)
+// Arrows (combobox, popup buttons, slider buttons, notebook tabs, Caja)
 // ---------------------------------------------------------------------------
 
-// Combobox downward chevron arrow
+// Combobox downward arrow
 @function comboboxArrow($color, $shadow: null) {
 	$layers: (
 		drawPoint($color, centerOffset(0.5px), centerOffset(3px)),
@@ -685,8 +683,8 @@
 	@return $layers;
 }
 
-// Compact downward chevron arrow (toolbar popup buttons, Caja side pane)
-@function compactDownChevron($color, $dy: 0px, $shadow: null) {
+// Compact downward arrow (toolbar popup buttons, Caja side pane)
+@function compactDownArrow($color, $dy: 0px, $shadow: null) {
 	$layers: (
 		drawPoint($color, centerOffset(-0.5px), centerOffset(2px + $dy)),
 		drawHLine($color, centerOffset(-0.5px), centerOffset(1px + $dy), 3px),
@@ -709,8 +707,8 @@
 	@return $layers;
 }
 
-// Slider-button left/right chevrons (GTK 3 pathbar / slider buttons)
-@function sliderChevron($dir, $color, $shadow: null) {
+// Slider-button left/right arrows (GTK 3 pathbar / slider buttons)
+@function sliderArrow($dir, $color, $shadow: null) {
 	$layers: ();
 	@if $dir == left {
 		$layers: (
@@ -753,12 +751,12 @@
 			), comma);
 		}
 	} @else {
-		@error "Unknown sliderChevron direction: #{$dir}";
+		@error "Unknown sliderArrow direction: #{$dir}";
 	}
 	@return $layers;
 }
 
-// Large notebook tab scroll chevrons (left, right, up, down)
+// Large notebook tab scroll arrows (left, right, up, down)
 @function tabArrow($dir, $color, $dx: 0px, $dy: 0px, $shadow: null) {
 	$layers: ();
 

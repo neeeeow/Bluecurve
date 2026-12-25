@@ -6,6 +6,7 @@ add_library(bluecurve-gtk-module MODULE
   image_tweaks.c
   button_tweaks.c
   menu_item_tweaks.c
+  scrolled_window_tweaks.c
   message_dialog_tweaks.c
 )
 
