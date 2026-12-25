@@ -28,6 +28,7 @@
 
 // Hash tables for mapping labels to icon names
 GHashTable *label_icon_map = NULL;
+// Are we disabling CSDs?
 gboolean no_csd = FALSE;
 
 G_MODULE_EXPORT void
@@ -125,6 +126,20 @@ gtk_module_init(gint *argc, gchar ***argv)
 			no_csd = TRUE;
 		else if (g_strcmp0(csd_env, "0") != 0)
 			g_warning("Invalid option for BLUECURVE_NO_CSD environment variable.");
+	}
+
+	GtkSettings *settings = gtk_settings_get_default();
+	if (settings) {
+		// Apply some settings to make GTK 3 behave more like GTK 2
+		g_object_set(
+			settings,
+			"gtk-primary-button-warps-slider", FALSE,
+			"gtk-button-images", TRUE,
+			"gtk-menu-images", TRUE,
+			NULL
+		);
+		if (no_csd)
+			g_object_set(settings, "gtk-dialogs-use-header", FALSE, NULL);
 	}
 
 	override_window_class();
