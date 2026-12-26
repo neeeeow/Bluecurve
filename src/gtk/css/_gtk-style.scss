@@ -2936,15 +2936,41 @@ menu arrow:disabled.bottom,
 // Treeview
 // ******************************************
 
+treeview, listview, list {
+	color: $theme_text_color;
+	background-color: $theme_base_color;
+}
+
 @if $gtk-version == 3 {
-	treeview, list {
-		color: $theme_text_color;
+	// GTK 2 style treeview from module
+	treeview.view.gtk2treeview.cell:not(:selected) {
+		background-color: transparent;
+	}
+
+	treeview.view.gtk2treeview.even-row {
 		background-color: $theme_base_color;
 	}
-} @else {
-	treeview, listview, list {
-		color: $theme_text_color;
-		background-color: $theme_base_color;
+
+	treeview.view.gtk2treeview.odd-row,
+	treeview.view.gtk2treeview.even-row.sorted {
+		background-color: shade($theme_base_color, 0.93); // taken from GTK 2 source
+	}
+
+	treeview.view.gtk2treeview.odd-row.sorted {
+		background-color: shade($theme_base_color, 0.865);
+	}
+
+	treeview.view.gtk2treeview.even-row:disabled {
+		background-color: $insensitive_bg_color;
+	}
+
+	treeview.view.gtk2treeview.odd-row:disabled,
+	treeview.view.gtk2treeview.even-row.sorted:disabled {
+		background-color: shade($insensitive_bg_color, 0.93);
+	}
+
+	treeview.view.gtk2treeview.odd-row.sorted:disabled {
+		background-color: shade($insensitive_bg_color, 0.865);
 	}
 }
 

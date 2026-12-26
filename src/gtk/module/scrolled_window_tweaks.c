@@ -52,7 +52,7 @@ override_scrolled_window_class(void)
 	GObjectClass *scrolled_window_class = g_type_class_ref(GTK_TYPE_SCROLLED_WINDOW);
 	GtkWidgetClass *scrolled_window_widget_class = GTK_WIDGET_CLASS(scrolled_window_class);
 
-	// Override constructed to disable overlay scrolling
+	// Override constructed to add our custom CSS class
 	orig_scrolled_window_constructed = scrolled_window_class->constructed;
 	scrolled_window_class->constructed = scrolled_window_constructed;
 
@@ -110,7 +110,6 @@ static void
 scrolled_window_constructed(GObject *obj)
 {
 	orig_scrolled_window_constructed(obj);
-	gtk_scrolled_window_set_overlay_scrolling(GTK_SCROLLED_WINDOW(obj), FALSE);
 	gtk_style_context_add_class(gtk_widget_get_style_context(GTK_WIDGET(obj)), "gtk2scrolledwindow"); // class to identify our custom scrolledwindow
 }
 
