@@ -305,8 +305,100 @@
 }
 
 // ---------------------------------------------------------------------------
-// Checkbox graphics
+// Bitmap helpers (ported from Bluecurve GTK 2 engine generate_bit / colorize_bit)
 // ---------------------------------------------------------------------------
+
+@function _alphaColor($color, $alpha) {
+	@if $alpha >= 255 {
+		@return $color;
+	}
+	@return gtkAlpha($color, round($alpha / 255 * 1000) / 1000);
+}
+
+@function _drawAlphaBitmap($grid, $color, $ox, $oy) {
+	$layers: ();
+	$rows: length($grid);
+
+	@for $r from 1 through $rows {
+		$row: nth($grid, $r);
+		$cols: length($row);
+		$y: $oy + ($r - 1) * 1px;
+		$c: 1;
+
+		@while $c <= $cols {
+			$a: nth($row, $c);
+			@if $a == 0 {
+				$c: $c + 1;
+			} @else {
+				$end: $c;
+				@while $end < $cols and nth($row, $end + 1) == $a {
+					$end: $end + 1;
+				}
+				$px-color: _alphaColor($color, $a);
+				$x1: $ox + ($c - 1) * 1px;
+				$x2: $ox + ($end - 1) * 1px;
+				$layers: append($layers, if($x1 == $x2, drawPoint($px-color, $x1, $y), drawLine($px-color, $x1, $y, $x2, $y)), comma);
+				$c: $end + 1;
+			}
+		}
+	}
+
+	@return $layers;
+}
+
+@function _drawColorizedBitmap($intensity-grid, $alpha-grid, $color, $ox, $oy) {
+	$layers: ();
+	$rows: length($alpha-grid);
+
+	@for $r from 1 through $rows {
+		$i-row: nth($intensity-grid, $r);
+		$a-row: nth($alpha-grid, $r);
+		$cols: length($a-row);
+		$y: $oy + ($r - 1) * 1px;
+		$c: 1;
+
+		@while $c <= $cols {
+			$a: nth($a-row, $c);
+			@if $a == 0 {
+				$c: $c + 1;
+			} @else {
+				$val: nth($i-row, $c);
+				$end: $c;
+				@while $end < $cols and nth($a-row, $end + 1) == $a and nth($i-row, $end + 1) == $val {
+					$end: $end + 1;
+				}
+				$intensity: $val / 255;
+				$shaded: if(
+					$intensity <= 0.5,
+					gtkMix(#000, $color, round($intensity * 2 * 1000) / 1000),
+					gtkMix($color, #fff, round(($intensity - 0.5) * 2 * 1000) / 1000)
+				);
+				$px-color: _alphaColor($shaded, $a);
+				$x1: $ox + ($c - 1) * 1px;
+				$x2: $ox + ($end - 1) * 1px;
+				$layers: append($layers, if($x1 == $x2, drawPoint($px-color, $x1, $y), drawLine($px-color, $x1, $y, $x2, $y)), comma);
+				$c: $end + 1;
+			}
+		}
+	}
+
+	@return $layers;
+}
+
+// ---------------------------------------------------------------------------
+// Checkbox graphics (bitmaps from Bluecurve GTK 2 engine bits.c)
+// ---------------------------------------------------------------------------
+
+$_check-alpha: (
+	(  0   0   0   0   0   0   0 255 124),
+	(  0   0   0   0   0   0 255 255  44),
+	(  0   0   0   0   0 255 255 255   0),
+	(  0 116 116   0 105 255 255   0   0),
+	(116 255 255 116 255 255   0   0   0),
+	(  0 255 255 255 255 255   0   0   0),
+	(  0   0 116 255 255   0   0   0   0),
+	(  0   0   0   0 255   0   0   0   0),
+);
 
 @function checkboxFrame($bg-color) {
 	@return (
@@ -317,24 +409,7 @@
 }
 
 @function checkboxTick($color) {
-	@return (
-		drawPoint(gtkAlpha($color, 0.486), 11px, 4px),
-		drawPoint($color, 10px, 4px),
-		drawPoint(gtkAlpha($color, 0.173), 11px, 5px),
-		drawLine($color, 9px, 5px, 10px, 5px),
-		drawLine($color, 8px, 6px, 10px, 6px),
-		drawLine($color, 8px, 7px, 9px, 7px),
-		drawPoint(gtkAlpha($color, 0.412), 7px, 7px),
-		drawLine(gtkAlpha($color, 0.455), 4px, 7px, 5px, 7px),
-		drawLine($color, 7px, 8px, 8px, 8px),
-		drawPoint(gtkAlpha($color, 0.455), 6px, 8px),
-		drawLine($color, 4px, 8px, 5px, 8px),
-		drawPoint(gtkAlpha($color, 0.455), 3px, 8px),
-		drawLine($color, 4px, 9px, 8px, 9px),
-		drawLine($color, 6px, 10px, 7px, 10px),
-		drawPoint(gtkAlpha($color, 0.455), 5px, 10px),
-		drawPoint($color, 7px, 11px),
-	);
+	@return _drawAlphaBitmap($_check-alpha, $color, 3px, 4px);
 }
 
 @function checkboxBackground($bg-color, $state: normal) {
@@ -348,168 +423,69 @@
 }
 
 // ---------------------------------------------------------------------------
-// Radio button graphics
+// Radio button graphics (bitmaps from Bluecurve GTK 2 engine bits.c)
 // ---------------------------------------------------------------------------
 
+$_radio-circle-alpha: (
+	(  0   0  35  98 146 179 178 149  43   0   0),
+	(  0  62 171 201 235 249 245 253 255  87   0),
+	( 31 181 216 252 255 255 255 255 255 255  43),
+	(103 185 242 255 255 255 255 255 255 255 156),
+	(154 226 252 255 255 255 255 255 255 255 229),
+	(186 235 255 255 255 255 255 255 255 255 255),
+	(192 250 255 255 255 255 255 255 255 255 229),
+	(155 255 255 255 255 255 255 255 255 255 156),
+	( 43 255 255 255 255 255 255 255 255 255  43),
+	(  0  87 255 255 255 255 255 255 255  87   0),
+	(  0   0  43 156 229 255 229 156  43   0   0),
+);
+
+$_radio-outline-alpha: (
+	(  0   0   0  74 172 233 255 233 172  74   0   0   0),
+	(  0   0 152 255 255 255 255 255 255 255 152   0   0),
+	(  0 152 255 255 255 255 255 255 255 255 255 152   0),
+	( 74 255 255 255 255 255 255 255 255 255 255 255  74),
+	(172 255 255 255 255 255 255 255 255 255 255 255 172),
+	(233 255 255 255 255 255 255 255 255 255 255 255 233),
+	(255 255 255 255 255 255 255 255 255 255 255 255 255),
+	(233 255 255 255 255 255 255 255 255 255 255 255 233),
+	(172 255 255 255 255 255 255 255 255 255 255 255 172),
+	( 74 255 255 255 255 255 255 255 255 255 255 255  74),
+	(  0 152 255 255 255 255 255 255 255 255 255 152   0),
+	(  0   0 152 255 255 255 255 255 255 255 152   0   0),
+	(  0   0   0  74 172 233 255 233 172  74   0   0   0),
+);
+
+$_radio-dot-alpha: (
+	(  0 102 212 255 212 102   0),
+	(102 255 255 255 255 255 102),
+	(212 255 255 255 255 255 212),
+	(255 255 255 255 255 255 255),
+	(212 255 255 255 255 255 212),
+	(102 255 255 255 255 255 102),
+	(  0 102 212 255 212 102   0),
+);
+
+$_radio-dot-intensity: (
+	(110 110 110 110 110 110 110),
+	(110 120 153 166 153 113 110),
+	(110 153 157 124 110  85 110),
+	(110 166 124 110 102  76 110),
+	(110 153 110 102  82  85 110),
+	(110 113  85  76  85 104 110),
+	(110 110 110 110 110 110 110),
+);
+
 @function radioFrame($bg-color) {
-	$b: $darker_border_color;
-	@return (
-		// Background fill
-		drawPoint(gtkAlpha($bg-color, 0.137), 4px, 2px),
-		drawPoint(gtkAlpha($bg-color, 0.384), 5px, 2px),
-		drawPoint(gtkAlpha($bg-color, 0.573), 6px, 2px),
-		drawPoint(gtkAlpha($bg-color, 0.702), 7px, 2px),
-		drawPoint(gtkAlpha($bg-color, 0.698), 8px, 2px),
-		drawPoint(gtkAlpha($bg-color, 0.584), 9px, 2px),
-		drawPoint(gtkAlpha($bg-color, 0.169), 10px, 2px),
-		drawPoint(gtkAlpha($bg-color, 0.243), 3px, 3px),
-		drawPoint(gtkAlpha($bg-color, 0.671), 4px, 3px),
-		drawPoint(gtkAlpha($bg-color, 0.788), 5px, 3px),
-		drawPoint(gtkAlpha($bg-color, 0.922), 6px, 3px),
-		drawPoint(gtkAlpha($bg-color, 0.976), 7px, 3px),
-		drawPoint(gtkAlpha($bg-color, 0.961), 8px, 3px),
-		drawPoint(gtkAlpha($bg-color, 0.992), 9px, 3px),
-		drawPoint($bg-color, 10px, 3px),
-		drawPoint(gtkAlpha($bg-color, 0.341), 11px, 3px),
-		drawPoint(gtkAlpha($bg-color, 0.122), 2px, 4px),
-		drawPoint(gtkAlpha($bg-color, 0.710), 3px, 4px),
-		drawPoint(gtkAlpha($bg-color, 0.847), 4px, 4px),
-		drawPoint(gtkAlpha($bg-color, 0.988), 5px, 4px),
-		drawLine($bg-color, 6px, 4px, 11px, 4px),
-		drawPoint(gtkAlpha($bg-color, 0.169), 12px, 4px),
-		drawPoint(gtkAlpha($bg-color, 0.404), 2px, 5px),
-		drawPoint(gtkAlpha($bg-color, 0.725), 3px, 5px),
-		drawPoint(gtkAlpha($bg-color, 0.949), 4px, 5px),
-		drawLine($bg-color, 5px, 5px, 11px, 5px),
-		drawPoint(gtkAlpha($bg-color, 0.612), 12px, 5px),
-		drawPoint(gtkAlpha($bg-color, 0.604), 2px, 6px),
-		drawPoint(gtkAlpha($bg-color, 0.886), 3px, 6px),
-		drawPoint(gtkAlpha($bg-color, 0.988), 4px, 6px),
-		drawLine($bg-color, 5px, 6px, 11px, 6px),
-		drawPoint(gtkAlpha($bg-color, 0.898), 12px, 6px),
-		drawPoint(gtkAlpha($bg-color, 0.729), 2px, 7px),
-		drawPoint(gtkAlpha($bg-color, 0.922), 3px, 7px),
-		drawLine($bg-color, 4px, 7px, 12px, 7px),
-		drawPoint(gtkAlpha($bg-color, 0.753), 2px, 8px),
-		drawPoint(gtkAlpha($bg-color, 0.980), 3px, 8px),
-		drawLine($bg-color, 4px, 8px, 11px, 8px),
-		drawPoint(gtkAlpha($bg-color, 0.898), 12px, 8px),
-		drawPoint(gtkAlpha($bg-color, 0.608), 2px, 9px),
-		drawLine($bg-color, 3px, 9px, 11px, 9px),
-		drawPoint(gtkAlpha($bg-color, 0.612), 12px, 9px),
-		drawPoint(gtkAlpha($bg-color, 0.169), 2px, 10px),
-		drawLine($bg-color, 3px, 10px, 11px, 10px),
-		drawPoint(gtkAlpha($bg-color, 0.169), 12px, 10px),
-		drawPoint(gtkAlpha($bg-color, 0.341), 3px, 11px),
-		drawLine($bg-color, 4px, 11px, 10px, 11px),
-		drawPoint(gtkAlpha($bg-color, 0.341), 11px, 11px),
-		drawPoint(gtkAlpha($bg-color, 0.169), 4px, 12px),
-		drawPoint(gtkAlpha($bg-color, 0.612), 5px, 12px),
-		drawPoint(gtkAlpha($bg-color, 0.898), 6px, 12px),
-		drawPoint($bg-color, 7px, 12px),
-		drawPoint(gtkAlpha($bg-color, 0.898), 8px, 12px),
-		drawPoint(gtkAlpha($bg-color, 0.612), 9px, 12px),
-		drawPoint(gtkAlpha($bg-color, 0.169), 10px, 12px),
-		// Border
-		drawPoint(gtkAlpha($b, 0.290), 4px, 1px),
-		drawPoint(gtkAlpha($b, 0.675), 5px, 1px),
-		drawPoint(gtkAlpha($b, 0.914), 6px, 1px),
-		drawPoint($b, 7px, 1px),
-		drawPoint(gtkAlpha($b, 0.914), 8px, 1px),
-		drawPoint(gtkAlpha($b, 0.675), 9px, 1px),
-		drawPoint(gtkAlpha($b, 0.290), 10px, 1px),
-		drawPoint(gtkAlpha($b, 0.596), 3px, 2px),
-		drawLine($b, 4px, 2px, 10px, 2px),
-		drawPoint(gtkAlpha($b, 0.596), 11px, 2px),
-		drawPoint(gtkAlpha($b, 0.596), 2px, 3px),
-		drawLine($b, 3px, 3px, 11px, 3px),
-		drawPoint(gtkAlpha($b, 0.596), 12px, 3px),
-		drawPoint(gtkAlpha($b, 0.290), 1px, 4px),
-		drawLine($b, 2px, 4px, 12px, 4px),
-		drawPoint(gtkAlpha($b, 0.290), 13px, 4px),
-		drawPoint(gtkAlpha($b, 0.675), 1px, 5px),
-		drawLine($b, 2px, 5px, 12px, 5px),
-		drawPoint(gtkAlpha($b, 0.675), 13px, 5px),
-		drawPoint(gtkAlpha($b, 0.914), 1px, 6px),
-		drawLine($b, 2px, 6px, 12px, 6px),
-		drawPoint(gtkAlpha($b, 0.914), 13px, 6px),
-		drawLine($b, 1px, 7px, 13px, 7px),
-		drawPoint(gtkAlpha($b, 0.914), 1px, 8px),
-		drawLine($b, 2px, 8px, 12px, 8px),
-		drawPoint(gtkAlpha($b, 0.914), 13px, 8px),
-		drawPoint(gtkAlpha($b, 0.675), 1px, 9px),
-		drawLine($b, 2px, 9px, 12px, 9px),
-		drawPoint(gtkAlpha($b, 0.675), 13px, 9px),
-		drawPoint(gtkAlpha($b, 0.290), 1px, 10px),
-		drawLine($b, 2px, 10px, 12px, 10px),
-		drawPoint(gtkAlpha($b, 0.290), 13px, 10px),
-		drawPoint(gtkAlpha($b, 0.596), 2px, 11px),
-		drawLine($b, 3px, 11px, 11px, 11px),
-		drawPoint(gtkAlpha($b, 0.596), 12px, 11px),
-		drawPoint(gtkAlpha($b, 0.596), 3px, 12px),
-		drawLine($b, 4px, 12px, 10px, 12px),
-		drawPoint(gtkAlpha($b, 0.596), 11px, 12px),
-		drawPoint(gtkAlpha($b, 0.290), 4px, 13px),
-		drawPoint(gtkAlpha($b, 0.675), 5px, 13px),
-		drawPoint(gtkAlpha($b, 0.914), 6px, 13px),
-		drawPoint($b, 7px, 13px),
-		drawPoint(gtkAlpha($b, 0.914), 8px, 13px),
-		drawPoint(gtkAlpha($b, 0.675), 9px, 13px),
-		drawPoint(gtkAlpha($b, 0.290), 10px, 13px),
+	@return join(
+		_drawAlphaBitmap($_radio-circle-alpha, $bg-color, 2px, 2px),
+		_drawAlphaBitmap($_radio-outline-alpha, $darker_border_color, 1px, 1px),
+		comma
 	);
 }
 
 @function radioDot($color) {
-	$edge: gtkMix(#000, $color, 0.863);
-	$edge40: gtkAlpha($edge, 0.4);
-	$edge83: gtkAlpha($edge, 0.831);
-	@return (
-		drawPoint($edge40, 5px, 4px),
-		drawPoint($edge83, 6px, 4px),
-		drawPoint($edge, 7px, 4px),
-		drawPoint($edge83, 8px, 4px),
-		drawPoint($edge40, 9px, 4px),
-		drawPoint($edge40, 4px, 5px),
-		drawPoint(gtkMix(#000, $color, 0.941), 5px, 5px),
-		drawPoint(gtkMix($color, #fff, 0.2), 6px, 5px),
-		drawPoint(gtkMix($color, #fff, 0.302), 7px, 5px),
-		drawPoint(gtkMix($color, #fff, 0.2), 8px, 5px),
-		drawPoint(gtkMix(#000, $color, 0.886), 9px, 5px),
-		drawPoint($edge40, 10px, 5px),
-		drawPoint($edge83, 4px, 6px),
-		drawPoint(gtkMix($color, #fff, 0.2), 5px, 6px),
-		drawPoint(gtkMix($color, #fff, 0.231), 6px, 6px),
-		drawPoint(gtkMix(#000, $color, 0.973), 7px, 6px),
-		drawPoint($edge, 8px, 6px),
-		drawPoint(gtkMix(#000, $color, 0.667), 9px, 6px),
-		drawPoint($edge83, 10px, 6px),
-		drawPoint($edge, 4px, 7px),
-		drawPoint(gtkMix($color, #fff, 0.302), 5px, 7px),
-		drawPoint(gtkMix(#000, $color, 0.973), 6px, 7px),
-		drawPoint($edge, 7px, 7px),
-		drawPoint(gtkMix(#000, $color, 0.8), 8px, 7px),
-		drawPoint(gtkMix(#000, $color, 0.596), 9px, 7px),
-		drawPoint($edge, 10px, 7px),
-		drawPoint($edge83, 4px, 8px),
-		drawPoint(gtkMix($color, #fff, 0.2), 5px, 8px),
-		drawPoint($edge, 6px, 8px),
-		drawPoint(gtkMix(#000, $color, 0.8), 7px, 8px),
-		drawPoint(gtkMix(#000, $color, 0.643), 8px, 8px),
-		drawPoint(gtkMix(#000, $color, 0.667), 9px, 8px),
-		drawPoint($edge83, 10px, 8px),
-		drawPoint($edge40, 4px, 9px),
-		drawPoint(gtkMix(#000, $color, 0.886), 5px, 9px),
-		drawPoint(gtkMix(#000, $color, 0.667), 6px, 9px),
-		drawPoint(gtkMix(#000, $color, 0.596), 7px, 9px),
-		drawPoint(gtkMix(#000, $color, 0.667), 8px, 9px),
-		drawPoint(gtkMix(#000, $color, 0.816), 9px, 9px),
-		drawPoint($edge40, 10px, 9px),
-		drawPoint($edge40, 5px, 10px),
-		drawPoint($edge83, 6px, 10px),
-		drawPoint($edge, 7px, 10px),
-		drawPoint($edge83, 8px, 10px),
-		drawPoint($edge40, 9px, 10px),
-	);
+	@return _drawColorizedBitmap($_radio-dot-intensity, $_radio-dot-alpha, $color, 4px, 4px);
 }
 
 @function radioBackground($bg-color, $state: normal) {
