@@ -46,10 +46,6 @@
 	margin: -1px 0px 0px -1px;
 }
 
-.caja-notebook scrolledwindow.gtk2scrolledwindow {
-	padding-bottom: 1px;
-}
-
 .caja-pathbar button.slider-button > image {
 	margin: 0 3px 0 2px; // Caja ignores horizontal pathbar padding for some reason...
 }
@@ -85,10 +81,6 @@
 
 .thunar scrolledwindow.shortcuts-pane scrollbar.vertical {
 	padding-right: 1px;
-}
-
-.thunar notebook scrolledwindow.gtk2scrolledwindow {
-	padding-bottom: 1px;
 }
 
 .thunar notebook scrollbar.vertical {

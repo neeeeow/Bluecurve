@@ -571,316 +571,123 @@
 }
 
 // ---------------------------------------------------------------------------
-// Small directional triangle arrows (scrollbar buttons, menu arrows)
+// Directional arrows (ported from Bluecurve GTK 2 engine draw_arrow)
 // ---------------------------------------------------------------------------
 
-@function smallArrow($dir, $color, $dx: 0px, $dy: 0px, $shadow: null) {
-	$layers: ();
+@function _arrowHLine($layers, $color, $x1, $x2, $y, $last, $cx, $cy, $dx, $dy) {
+	$py: centerOffset(($y - $cy) * 1px + $dy);
 
-	@if $dir == up {
-		$layers: (
-			drawPoint($color, centerOffset($dx), centerOffset($dy - 2px)),
-			drawHLine($color, centerOffset($dx), centerOffset($dy - 1px), 3px),
-			drawHLine($color, centerOffset($dx), centerOffset($dy), 5px),
-			drawHLine($color, centerOffset($dx), centerOffset($dy + 1px), 7px),
-			drawPoint($color, centerOffset($dx - 2px), centerOffset($dy + 2px)),
-			drawPoint($color, centerOffset($dx + 2px), centerOffset($dy + 2px)),
-		);
-		@if $shadow != null {
-			$layers: join($layers, (
-				drawHLine($shadow, centerOffset($dx), centerOffset($dy + 2px), 3px),
-				drawHLine($shadow, centerOffset($dx + 3px), centerOffset($dy + 2px), 3px),
-				drawPoint($shadow, centerOffset($dx - 1px), centerOffset($dy + 3px)),
-				drawPoint($shadow, centerOffset($dx + 3px), centerOffset($dy + 3px)),
-			), comma);
+	@if ($x2 - $x1) < 7 and not $last {
+		$px: centerOffset((($x1 + $x2) / 2 - $cx) * 1px + $dx);
+		$len: ($x2 - $x1 + 1) * 1px;
+		@return append($layers, drawHLine($color, $px, $py, $len), comma);
+	} @else if $last {
+		$inset: if(($x2 - $x1) <= 7, 1, 2);
+		$layers: append($layers, drawPoint($color, centerOffset(($x1 + $inset - $cx) * 1px + $dx), $py), comma);
+		$layers: append($layers, drawPoint($color, centerOffset(($x2 - $inset - $cx) * 1px + $dx), $py), comma);
+		@return $layers;
+	} @else {
+		$layers: append($layers, drawHLine($color, centerOffset(($x1 + 1 - $cx) * 1px + $dx), $py, 3px), comma);
+		$layers: append($layers, drawHLine($color, centerOffset(($x2 - 1 - $cx) * 1px + $dx), $py, 3px), comma);
+		@return $layers;
+	}
+}
+
+@function _arrowVLine($layers, $color, $y1, $y2, $x, $last, $cx, $cy, $dx, $dy) {
+	$px: centerOffset(($x - $cx) * 1px + $dx);
+
+	@if ($y2 - $y1) < 7 and not $last {
+		$py: centerOffset((($y1 + $y2) / 2 - $cy) * 1px + $dy);
+		$len: ($y2 - $y1 + 1) * 1px;
+		@return append($layers, drawVLine($color, $px, $py, $len), comma);
+	} @else if $last {
+		$layers: append($layers, drawPoint($color, $px, centerOffset(($y1 + 2 - $cy) * 1px + $dy)), comma);
+		$layers: append($layers, drawPoint($color, $px, centerOffset(($y2 - 2 - $cy) * 1px + $dy)), comma);
+		@return $layers;
+	} @else {
+		$layers: append($layers, drawVLine($color, $px, centerOffset(($y1 + 1 - $cy) * 1px + $dy), 3px), comma);
+		$layers: append($layers, drawVLine($color, $px, centerOffset(($y2 - 1 - $cy) * 1px + $dy), 3px), comma);
+		@return $layers;
+	}
+}
+
+@function _drawArrowLayers($dir, $color, $width, $height, $dx, $dy) {
+	$layers: ();
+	$cx: ($width - 1) / 2;
+	$cy: ($height - 1) / 2;
+
+	@if $dir == down {
+		@for $i from 0 through ($height - 1) {
+			$j: $i - 1;
+			$layers: _arrowHLine($layers, $color, $j, $width - $j - 1, $i, $i == 0, $cx, $cy, $dx, $dy);
 		}
-	} @else if $dir == down {
-		$layers: (
-			drawPoint($color, centerOffset($dx - 2px), centerOffset($dy - 2px)),
-			drawPoint($color, centerOffset($dx + 2px), centerOffset($dy - 2px)),
-			drawHLine($color, centerOffset($dx), centerOffset($dy - 1px), 7px),
-			drawHLine($color, centerOffset($dx), centerOffset($dy), 5px),
-			drawHLine($color, centerOffset($dx), centerOffset($dy + 1px), 3px),
-			drawPoint($color, centerOffset($dx), centerOffset($dy + 2px)),
-		);
-		@if $shadow != null {
-			$layers: join($layers, (
-				drawHLine($shadow, centerOffset($dx + 3px), centerOffset($dy), 3px),
-				drawHLine($shadow, centerOffset($dx + 2px), centerOffset($dy + 1px), 3px),
-				drawHLine($shadow, centerOffset($dx + 1px), centerOffset($dy + 2px), 3px),
-				drawPoint($shadow, centerOffset($dx + 1px), centerOffset($dy + 3px)),
-			), comma);
+	} @else if $dir == up {
+		@for $step from 0 through ($height - 1) {
+			$i: ($height - 1) - $step;
+			$j: $step - 1;
+			$layers: _arrowHLine($layers, $color, $j, $width - $j - 1, $i, $i == ($height - 1), $cx, $cy, $dx, $dy);
 		}
 	} @else if $dir == left {
-		$layers: (
-			drawPoint($color, centerOffset($dx - 2px), centerOffset($dy)),
-			drawVLine($color, centerOffset($dx - 1px), centerOffset($dy), 3px),
-			drawVLine($color, centerOffset($dx), centerOffset($dy), 5px),
-			drawVLine($color, centerOffset($dx + 1px), centerOffset($dy), 7px),
-			drawPoint($color, centerOffset($dx + 2px), centerOffset($dy - 2px)),
-			drawPoint($color, centerOffset($dx + 2px), centerOffset($dy + 2px)),
-		);
-		@if $shadow != null {
-			$layers: join($layers, (
-				drawVLine($shadow, centerOffset($dx + 2px), centerOffset($dy), 3px),
-				drawVLine($shadow, centerOffset($dx + 2px), centerOffset($dy + 3px), 3px),
-				drawPoint($shadow, centerOffset($dx + 3px), centerOffset($dy - 1px)),
-				drawPoint($shadow, centerOffset($dx + 3px), centerOffset($dy + 3px)),
-			), comma);
+		@for $step from 0 through ($width - 1) {
+			$i: ($width - 1) - $step;
+			$j: $step - 1;
+			$layers: _arrowVLine($layers, $color, $j, $height - $j - 1, $i, $i == ($width - 1), $cx, $cy, $dx, $dy);
 		}
 	} @else if $dir == right {
-		$layers: (
-			drawPoint($color, centerOffset($dx - 2px), centerOffset($dy - 2px)),
-			drawPoint($color, centerOffset($dx - 2px), centerOffset($dy + 2px)),
-			drawVLine($color, centerOffset($dx - 1px), centerOffset($dy), 7px),
-			drawVLine($color, centerOffset($dx), centerOffset($dy), 5px),
-			drawVLine($color, centerOffset($dx + 1px), centerOffset($dy), 3px),
-			drawPoint($color, centerOffset($dx + 2px), centerOffset($dy)),
-		);
-		@if $shadow != null {
-			$layers: join($layers, (
-				drawVLine($shadow, centerOffset($dx), centerOffset($dy + 3px), 3px),
-				drawVLine($shadow, centerOffset($dx + 1px), centerOffset($dy + 2px), 3px),
-				drawVLine($shadow, centerOffset($dx + 2px), centerOffset($dy + 1px), 3px),
-				drawPoint($shadow, centerOffset($dx + 3px), centerOffset($dy + 1px)),
-			), comma);
+		@for $i from 0 through ($width - 1) {
+			$j: $i - 1;
+			$layers: _arrowVLine($layers, $color, $j, $height - $j - 1, $i, $i == 0, $cx, $cy, $dx, $dy);
 		}
 	} @else {
-		@error "Unknown smallArrow direction: #{$dir}";
+		@error "Unknown drawArrow direction: #{$dir}";
 	}
 
 	@return $layers;
 }
 
-// ---------------------------------------------------------------------------
-// Arrows (combobox, popup buttons, slider buttons, notebook tabs, Caja)
-// ---------------------------------------------------------------------------
+@function drawArrow($dir, $color, $width, $height, $dx: 0px, $dy: 0px, $shadow: null) {
+	$layers: _drawArrowLayers($dir, $color, $width, $height, $dx, $dy);
+	@if $shadow != null {
+		$layers: join($layers, _drawArrowLayers($dir, $shadow, $width, $height, $dx + 1px, $dy + 1px), comma);
+	}
+	@return $layers;
+}
+
+// Small directional arrows (scrollbar buttons, menu arrows)
+@function smallArrow($dir, $color, $dx: 0px, $dy: 0px, $shadow: null) {
+	$w: if($dir == up or $dir == down, 7, 5);
+	$h: if($dir == up or $dir == down, 5, 7);
+	@return drawArrow($dir, $color, $w, $h, $dx, $dy, $shadow);
+}
 
 // Combobox downward arrow
 @function comboboxArrow($color, $shadow: null) {
-	$layers: (
-		drawPoint($color, centerOffset(0.5px), centerOffset(3px)),
-		drawHLine($color, centerOffset(0.5px), centerOffset(2px), 3px),
-		drawHLine($color, centerOffset(0.5px), centerOffset(1px), 5px),
-		drawHLine($color, centerOffset(0.5px), centerOffset(0px), 7px),
-		drawHLine($color, centerOffset(-2.5px), centerOffset(-1px), 3px),
-		drawHLine($color, centerOffset(3.5px), centerOffset(-1px), 3px),
-		drawHLine($color, centerOffset(-3.5px), centerOffset(-2px), 3px),
-		drawHLine($color, centerOffset(4.5px), centerOffset(-2px), 3px),
-		drawPoint($color, centerOffset(-3.5px), centerOffset(-3px)),
-		drawPoint($color, centerOffset(4.5px), centerOffset(-3px)),
-	);
-	@if $shadow != null {
-		$layers: join($layers, (
-			drawPoint($shadow, centerOffset(1.5px), centerOffset(4px)),
-			drawHLine($shadow, centerOffset(1.5px), centerOffset(3px), 3px),
-			drawHLine($shadow, centerOffset(2.5px), centerOffset(2px), 3px),
-			drawHLine($shadow, centerOffset(3.5px), centerOffset(1px), 3px),
-			drawHLine($shadow, centerOffset(4.5px), centerOffset(0px), 3px),
-			drawHLine($shadow, centerOffset(5.5px), centerOffset(-1px), 3px),
-		), comma);
-	}
-	@return $layers;
+	@return drawArrow(down, $color, 11, 7, 0.5px, 0px, $shadow);
 }
 
 // Compact downward arrow (toolbar popup buttons, Caja side pane)
 @function compactDownArrow($color, $dy: 0px, $shadow: null) {
-	$layers: (
-		drawPoint($color, centerOffset(-0.5px), centerOffset(2px + $dy)),
-		drawHLine($color, centerOffset(-0.5px), centerOffset(1px + $dy), 3px),
-		drawHLine($color, centerOffset(-0.5px), centerOffset($dy), 5px),
-		drawHLine($color, centerOffset(-0.5px), centerOffset(-1px + $dy), 7px),
-		drawHLine($color, centerOffset(-3.5px), centerOffset(-2px + $dy), 3px),
-		drawHLine($color, centerOffset(2.5px), centerOffset(-2px + $dy), 3px),
-		drawPoint($color, centerOffset(-3.5px), centerOffset(-3px + $dy)),
-		drawPoint($color, centerOffset(2.5px), centerOffset(-3px + $dy)),
-	);
-	@if $shadow != null {
-		$layers: join($layers, (
-			drawPoint($shadow, centerOffset(0.5px), centerOffset(3px + $dy)),
-			drawHLine($shadow, centerOffset(0.5px), centerOffset(2px + $dy), 3px),
-			drawHLine($shadow, centerOffset(1.5px), centerOffset(1px + $dy), 3px),
-			drawHLine($shadow, centerOffset(2.5px), centerOffset($dy), 3px),
-			drawHLine($shadow, centerOffset(3.5px), centerOffset(-1px + $dy), 3px),
-		), comma);
-	}
-	@return $layers;
+	@return drawArrow(down, $color, 9, 6, -0.5px, -0.5px + $dy, $shadow);
 }
 
 // Slider-button left/right arrows (GTK 3 pathbar / slider buttons)
 @function sliderArrow($dir, $color, $shadow: null) {
-	$layers: ();
-	@if $dir == left {
-		$layers: (
-			drawPoint($color, centerOffset(-2.5px), centerOffset(0px)),
-			drawVLine($color, centerOffset(-1.5px), centerOffset(0px), 3px),
-			drawVLine($color, centerOffset(-0.5px), centerOffset(0px), 5px),
-			drawVLine($color, centerOffset(0.5px), centerOffset(0px), 7px),
-			drawVLine($color, centerOffset(1.5px), centerOffset(-3px), 3px),
-			drawVLine($color, centerOffset(1.5px), centerOffset(3px), 3px),
-			drawPoint($color, centerOffset(2.5px), centerOffset(-3px)),
-			drawPoint($color, centerOffset(2.5px), centerOffset(3px)),
-		);
-		@if $shadow != null {
-			$layers: join($layers, (
-				drawVLine($shadow, centerOffset(1.5px), centerOffset(0px), 3px),
-				drawVLine($shadow, centerOffset(2.5px), centerOffset(-2px), 3px),
-				drawPoint($shadow, centerOffset(3.5px), centerOffset(-2px)),
-				drawVLine($shadow, centerOffset(2.5px), centerOffset(4px), 3px),
-				drawPoint($shadow, centerOffset(3.5px), centerOffset(4px)),
-			), comma);
-		}
-	} @else if $dir == right {
-		$layers: (
-			drawPoint($color, centerOffset(2.5px), centerOffset(0px)),
-			drawVLine($color, centerOffset(1.5px), centerOffset(0px), 3px),
-			drawVLine($color, centerOffset(0.5px), centerOffset(0px), 5px),
-			drawVLine($color, centerOffset(-0.5px), centerOffset(0px), 7px),
-			drawVLine($color, centerOffset(-1.5px), centerOffset(-3px), 3px),
-			drawVLine($color, centerOffset(-1.5px), centerOffset(3px), 3px),
-			drawPoint($color, centerOffset(-2.5px), centerOffset(-3px)),
-			drawPoint($color, centerOffset(-2.5px), centerOffset(3px)),
-		);
-		@if $shadow != null {
-			$layers: join($layers, (
-				drawPoint($shadow, centerOffset(3.5px), centerOffset(1px)),
-				drawVLine($shadow, centerOffset(2.5px), centerOffset(1px), 3px),
-				drawVLine($shadow, centerOffset(1.5px), centerOffset(2px), 3px),
-				drawVLine($shadow, centerOffset(0.5px), centerOffset(3px), 3px),
-				drawVLine($shadow, centerOffset(-0.5px), centerOffset(4px), 3px),
-			), comma);
-		}
-	} @else {
-		@error "Unknown sliderArrow direction: #{$dir}";
-	}
-	@return $layers;
+	@return drawArrow($dir, $color, 6, 9, 0px, 0px, $shadow);
 }
 
 // Large notebook tab scroll arrows (left, right, up, down)
 @function tabArrow($dir, $color, $dx: 0px, $dy: 0px, $shadow: null) {
-	$layers: ();
-
 	@if $dir == left {
-		$layers: (
-			drawPoint($color, centerOffset(-5.5px + $dx), centerOffset($dy)),
-			drawVLine($color, centerOffset(-4.5px + $dx), centerOffset($dy), 3px),
-			drawVLine($color, centerOffset(-3.5px + $dx), centerOffset($dy), 5px),
-			drawVLine($color, centerOffset(-2.5px + $dx), centerOffset($dy), 7px),
-			drawVLine($color, centerOffset(-1.5px + $dx), centerOffset(-3px + $dy), 3px),
-			drawVLine($color, centerOffset(-1.5px + $dx), centerOffset(3px + $dy), 3px),
-			drawVLine($color, centerOffset(-0.5px + $dx), centerOffset(-4px + $dy), 3px),
-			drawVLine($color, centerOffset(-0.5px + $dx), centerOffset(4px + $dy), 3px),
-			drawVLine($color, centerOffset(0.5px + $dx), centerOffset(-5px + $dy), 3px),
-			drawVLine($color, centerOffset(0.5px + $dx), centerOffset(5px + $dy), 3px),
-			drawVLine($color, centerOffset(1.5px + $dx), centerOffset(-6px + $dy), 3px),
-			drawVLine($color, centerOffset(1.5px + $dx), centerOffset(6px + $dy), 3px),
-			drawPoint($color, centerOffset(2.5px + $dx), centerOffset(-6px + $dy)),
-			drawPoint($color, centerOffset(2.5px + $dx), centerOffset(6px + $dy)),
-		);
-		@if $shadow != null {
-			$layers: join($layers, (
-				drawVLine($shadow, centerOffset(-1.5px + $dx), centerOffset($dy), 3px),
-				drawVLine($shadow, centerOffset(-0.5px + $dx), centerOffset(-2px + $dy), 3px),
-				drawVLine($shadow, centerOffset(0.5px + $dx), centerOffset(-3px + $dy), 3px),
-				drawVLine($shadow, centerOffset(1.5px + $dx), centerOffset(-4px + $dy), 3px),
-				drawVLine($shadow, centerOffset(2.5px + $dx), centerOffset(-5px + $dy), 3px),
-				drawPoint($shadow, centerOffset(3.5px + $dx), centerOffset(-5px + $dy)),
-				drawVLine($shadow, centerOffset(2.5px + $dx), centerOffset(7px + $dy), 3px),
-				drawPoint($shadow, centerOffset(3.5px + $dx), centerOffset(7px + $dy)),
-			), comma);
-		}
+		@return drawArrow(left, $color, 9, 15, -1.5px + $dx, $dy, $shadow);
 	} @else if $dir == right {
-		$layers: (
-			drawPoint($color, centerOffset(3.5px + $dx), centerOffset($dy)),
-			drawVLine($color, centerOffset(2.5px + $dx), centerOffset($dy), 3px),
-			drawVLine($color, centerOffset(1.5px + $dx), centerOffset($dy), 5px),
-			drawVLine($color, centerOffset(0.5px + $dx), centerOffset($dy), 7px),
-			drawVLine($color, centerOffset(-0.5px + $dx), centerOffset(-3px + $dy), 3px),
-			drawVLine($color, centerOffset(-0.5px + $dx), centerOffset(3px + $dy), 3px),
-			drawVLine($color, centerOffset(-1.5px + $dx), centerOffset(-4px + $dy), 3px),
-			drawVLine($color, centerOffset(-1.5px + $dx), centerOffset(4px + $dy), 3px),
-			drawVLine($color, centerOffset(-2.5px + $dx), centerOffset(-5px + $dy), 3px),
-			drawVLine($color, centerOffset(-2.5px + $dx), centerOffset(5px + $dy), 3px),
-			drawVLine($color, centerOffset(-3.5px + $dx), centerOffset(-6px + $dy), 3px),
-			drawVLine($color, centerOffset(-3.5px + $dx), centerOffset(6px + $dy), 3px),
-			drawPoint($color, centerOffset(-4.5px + $dx), centerOffset(-6px + $dy)),
-			drawPoint($color, centerOffset(-4.5px + $dx), centerOffset(6px + $dy)),
-		);
-		@if $shadow != null {
-			$layers: join($layers, (
-				drawPoint($shadow, centerOffset(4.5px + $dx), centerOffset(1px + $dy)),
-				drawVLine($shadow, centerOffset(3.5px + $dx), centerOffset(1px + $dy), 3px),
-				drawVLine($shadow, centerOffset(2.5px + $dx), centerOffset(2px + $dy), 3px),
-				drawVLine($shadow, centerOffset(1.5px + $dx), centerOffset(3px + $dy), 3px),
-				drawVLine($shadow, centerOffset(0.5px + $dx), centerOffset(4px + $dy), 3px),
-				drawVLine($shadow, centerOffset(-0.5px + $dx), centerOffset(5px + $dy), 3px),
-				drawVLine($shadow, centerOffset(-1.5px + $dx), centerOffset(6px + $dy), 3px),
-				drawVLine($shadow, centerOffset(-2.5px + $dx), centerOffset(7px + $dy), 3px),
-			), comma);
-		}
+		@return drawArrow(right, $color, 9, 15, -0.5px + $dx, $dy, $shadow);
 	} @else if $dir == up {
-		$layers: (
-			drawPoint($color, centerOffset(-0.5px + $dx), centerOffset(-5.5px + $dy)),
-			drawHLine($color, centerOffset(-0.5px + $dx), centerOffset(-4.5px + $dy), 3px),
-			drawHLine($color, centerOffset(-0.5px + $dx), centerOffset(-3.5px + $dy), 5px),
-			drawHLine($color, centerOffset(-0.5px + $dx), centerOffset(-2.5px + $dy), 7px),
-			drawHLine($color, centerOffset(-3.5px + $dx), centerOffset(-1.5px + $dy), 3px),
-			drawHLine($color, centerOffset(2.5px + $dx), centerOffset(-1.5px + $dy), 3px),
-			drawHLine($color, centerOffset(-4.5px + $dx), centerOffset(-0.5px + $dy), 3px),
-			drawHLine($color, centerOffset(3.5px + $dx), centerOffset(-0.5px + $dy), 3px),
-			drawHLine($color, centerOffset(-5.5px + $dx), centerOffset(0.5px + $dy), 3px),
-			drawHLine($color, centerOffset(4.5px + $dx), centerOffset(0.5px + $dy), 3px),
-			drawHLine($color, centerOffset(-6.5px + $dx), centerOffset(1.5px + $dy), 3px),
-			drawHLine($color, centerOffset(5.5px + $dx), centerOffset(1.5px + $dy), 3px),
-			drawPoint($color, centerOffset(-6.5px + $dx), centerOffset(2.5px + $dy)),
-			drawPoint($color, centerOffset(5.5px + $dx), centerOffset(2.5px + $dy)),
-		);
-		@if $shadow != null {
-			$layers: join($layers, (
-				drawHLine($shadow, centerOffset(-0.5px + $dx), centerOffset(-1.5px + $dy), 3px),
-				drawHLine($shadow, centerOffset(-2.5px + $dx), centerOffset(-0.5px + $dy), 3px),
-				drawHLine($shadow, centerOffset(-3.5px + $dx), centerOffset(0.5px + $dy), 3px),
-				drawHLine($shadow, centerOffset(-4.5px + $dx), centerOffset(1.5px + $dy), 3px),
-				drawHLine($shadow, centerOffset(-5.5px + $dx), centerOffset(2.5px + $dy), 3px),
-				drawPoint($shadow, centerOffset(-5.5px + $dx), centerOffset(3.5px + $dy)),
-				drawHLine($shadow, centerOffset(6.5px + $dx), centerOffset(2.5px + $dy), 3px),
-				drawPoint($shadow, centerOffset(6.5px + $dx), centerOffset(3.5px + $dy)),
-			), comma);
-		}
+		@return drawArrow(up, $color, 15, 9, -0.5px + $dx, -1.5px + $dy, $shadow);
 	} @else if $dir == down {
-		$layers: (
-			drawPoint($color, centerOffset(-0.5px + $dx), centerOffset(3.5px + $dy)),
-			drawHLine($color, centerOffset(-0.5px + $dx), centerOffset(2.5px + $dy), 3px),
-			drawHLine($color, centerOffset(-0.5px + $dx), centerOffset(1.5px + $dy), 5px),
-			drawHLine($color, centerOffset(-0.5px + $dx), centerOffset(0.5px + $dy), 7px),
-			drawHLine($color, centerOffset(-3.5px + $dx), centerOffset(-0.5px + $dy), 3px),
-			drawHLine($color, centerOffset(2.5px + $dx), centerOffset(-0.5px + $dy), 3px),
-			drawHLine($color, centerOffset(-4.5px + $dx), centerOffset(-1.5px + $dy), 3px),
-			drawHLine($color, centerOffset(3.5px + $dx), centerOffset(-1.5px + $dy), 3px),
-			drawHLine($color, centerOffset(-5.5px + $dx), centerOffset(-2.5px + $dy), 3px),
-			drawHLine($color, centerOffset(4.5px + $dx), centerOffset(-2.5px + $dy), 3px),
-			drawHLine($color, centerOffset(-6.5px + $dx), centerOffset(-3.5px + $dy), 3px),
-			drawHLine($color, centerOffset(5.5px + $dx), centerOffset(-3.5px + $dy), 3px),
-			drawPoint($color, centerOffset(-6.5px + $dx), centerOffset(-4.5px + $dy)),
-			drawPoint($color, centerOffset(5.5px + $dx), centerOffset(-4.5px + $dy)),
-		);
-		@if $shadow != null {
-			$layers: join($layers, (
-				drawPoint($shadow, centerOffset(0.5px + $dx), centerOffset(4.5px + $dy)),
-				drawHLine($shadow, centerOffset(0.5px + $dx), centerOffset(3.5px + $dy), 3px),
-				drawHLine($shadow, centerOffset(1.5px + $dx), centerOffset(2.5px + $dy), 3px),
-				drawHLine($shadow, centerOffset(2.5px + $dx), centerOffset(1.5px + $dy), 3px),
-				drawHLine($shadow, centerOffset(3.5px + $dx), centerOffset(0.5px + $dy), 3px),
-				drawHLine($shadow, centerOffset(4.5px + $dx), centerOffset(-0.5px + $dy), 3px),
-				drawHLine($shadow, centerOffset(5.5px + $dx), centerOffset(-1.5px + $dy), 3px),
-				drawHLine($shadow, centerOffset(6.5px + $dx), centerOffset(-2.5px + $dy), 3px),
-			), comma);
-		}
+		@return drawArrow(down, $color, 15, 9, -0.5px + $dx, -0.5px + $dy, $shadow);
 	} @else {
 		@error "Unknown tabArrow direction: #{$dir}";
 	}
-
-	@return $layers;
 }
 
 // ---------------------------------------------------------------------------

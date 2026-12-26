@@ -2076,22 +2076,24 @@ notebook.frame > header.right tab:first-child:checked {
 // Status bar
 // ********************************************
 
-@if $gtk-version == 3 {
-	statusbar {
-		padding: 1px 0 0 0; // we need to add the 1px of padding to avoid going over the box shadow
-		border-top: 1px solid $trough_bg_color;
-		box-shadow: inset 0 1px $light_border_color;
-	}
+statusbar {
+	padding: 1px 0 0 0; // we need to add the 1px of top padding to avoid going over the box shadow
+	border-top: 1px solid $trough_bg_color;
+	box-shadow: inset 0 1px $light_border_color;
+}
 
-	statusbar frame,
-	statusbar border,
-	statusbar box,
-	statusbar label {
-		margin: 0;
-		padding: 0;
-		border: 0;
-		border-radius: 0;
-		box-shadow: none;
+statusbar frame,
+statusbar border,
+statusbar box,
+statusbar label {
+	border: 0;
+	border-radius: 0;
+	box-shadow: none;
+}
+
+@if $gtk-version == 3 {
+	statusbar frame {
+		padding: 0 1px;
 	}
 
 	statusbar button {
@@ -2116,44 +2118,13 @@ notebook.frame > header.right tab:first-child:checked {
 		background: resizeGripBackground($rtl: true);
 	}
 } @else {
-	statusbar {
-		margin: -1px 0 0;
-		border: 0;
-		border-top: 1px solid $trough_bg_color;
-		box-shadow: inset 0 1px $light_border_color;
-		background-color: $theme_bg_color;
-	}
-
-	statusbar box,
-	statusbar label {
-		margin: 0;
-		padding: 0;
-		border: 0;
-		border-radius: 0;
-		box-shadow: none;
-	}
-
 	statusbar > box {
 		margin: 0;
-		padding: 0 2px 1px;
-		border-top: 1px solid $light_border_color;
-	}
-
-	statusbar > label { // eom 1.24
-		border-top: 1px solid $light_border_color;
+		padding: 1px 2px 1px;
 	}
 
 	statusbar box label {
 		padding-bottom: 1px;
-	}
-
-	statusbar progressbar.horizontal {
-		margin: 2px -2px -2px;
-		font-size: 85%;
-	}
-
-	statusbar progressbar.horizontal text {
-		padding-top: 4px;
 	}
 }
 
