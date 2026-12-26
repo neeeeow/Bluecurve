@@ -636,9 +636,23 @@ $_radio-dot-intensity: (
 	@return drawArrow($dir, $color, $w, $h, $dx, $dy, $shadow);
 }
 
-// Combobox downward arrow
+// Combobox downward arrow (editable combobox)
 @function comboboxArrow($color, $shadow: null) {
 	@return drawArrow(down, $color, 11, 7, 0.5px, 0px, $shadow);
+}
+
+// Non-editable combobox indicator & shaded separator (ported from Bluecurve GTK 2 draw_tab & optionmenu)
+@function optionMenuArrow($color, $sunken: false, $rtl: false, $shadow: null) {
+	$dx: if($rtl, -1.5px, 1.5px);
+	$sep-light: if($sunken, $box_shadow_dark_color, $box_shadow_light_color);
+	$sep-dark-x: if($rtl, unquote("calc(100% - 2px)"), 0px);
+	$sep-light-x: if($rtl, unquote("calc(100% - 1px)"), 1px);
+
+	$layers: drawArrow(down, $color, 7, 5, $dx, -2px, $shadow);
+	$layers: append($layers, drawRect($trough_bg_color, centerOffset($dx), centerOffset(3.5px), 5px, 2px), comma);
+	$layers: append($layers, drawVLine($trough_bg_color, $sep-dark-x, 0px, 100%), comma);
+	$layers: append($layers, drawVLine($sep-light, $sep-light-x, 1px, unquote("calc(100% - 2px)")), comma);
+	@return $layers;
 }
 
 // Compact downward arrow (toolbar popup buttons, Caja side pane)

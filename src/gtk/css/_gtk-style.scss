@@ -2534,10 +2534,6 @@ combobox entry {
 	padding: 4px;
 }
 
-combobox entry + button arrow {
-	border: none;
-}
-
 combobox button {
 	padding: 3px;
 }
@@ -2558,15 +2554,14 @@ combobox button {
 	}
 }
 
-combobox entry + button {
+combobox button:not(:only-child) {
 	padding: 3px 4px;
 }
 
+// Editable combobox
 combobox arrow {
 	min-width: 16px;
 	min-height: 16px;
-	border-left: 1px solid $medium_border_color;
-	margin-right: 1px;
 	background: comboboxArrow($button_icon_color);
 }
 
@@ -2579,6 +2574,52 @@ combobox button:active:focus arrow {
 
 combobox button:disabled arrow {
 	background: comboboxArrow($button_icon_disabled_color, $shadow: $button_icon_shadow_color);
+}
+
+// Non-editable combobox (Bluecurve optionmenu / Qt style)
+combobox button:only-child {
+	padding: 2px 3px;
+}
+
+combobox button:only-child arrow {
+	min-width: 18px;
+	min-height: 16px;
+	margin: -2px -1px -2px 0;
+	padding: 2px 0;
+	background: optionMenuArrow($button_icon_color);
+}
+
+combobox button:only-child arrow:dir(rtl) {
+	margin: -2px 0 -2px -1px;
+	background: optionMenuArrow($button_icon_color, $rtl: true);
+}
+
+combobox button:only-child:hover arrow {
+	background: optionMenuArrow($button_icon_hover_color);
+}
+
+combobox button:only-child:hover arrow:dir(rtl) {
+	background: optionMenuArrow($button_icon_hover_color, $rtl: true);
+}
+
+combobox button:only-child:checked arrow,
+combobox button:only-child:active arrow,
+combobox button:only-child:active:focus arrow {
+	background: optionMenuArrow($button_icon_hover_color, $sunken: true);
+}
+
+combobox button:only-child:checked arrow:dir(rtl),
+combobox button:only-child:active arrow:dir(rtl),
+combobox button:only-child:active:focus arrow:dir(rtl) {
+	background: optionMenuArrow($button_icon_hover_color, $sunken: true, $rtl: true);
+}
+
+combobox button:only-child:disabled arrow {
+	background: optionMenuArrow($button_icon_disabled_color, $shadow: $button_icon_shadow_color);
+}
+
+combobox button:only-child:disabled arrow:dir(rtl) {
+	background: optionMenuArrow($button_icon_disabled_color, $rtl: true, $shadow: $button_icon_shadow_color);
 }
 
 @if $gtk-version == 3 {
