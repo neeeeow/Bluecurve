@@ -17,15 +17,9 @@
 */
 
 #include <gtk/gtk.h>
+#include <gmodule.h>
 
-#include "window_tweaks.h"
-#include "image_tweaks.h"
-#include "button_tweaks.h"
-#include "menu_item_tweaks.h"
-#include "scrolled_window_tweaks.h"
-#include "tree_view_tweaks.h"
-#include "statusbar_tweaks.h"
-#include "message_dialog_tweaks.h"
+#include "module.h"
 
 // Hash table for mapping normalized stock labels to icon names
 static GHashTable *label_icon_map = NULL;
@@ -83,6 +77,7 @@ insert_label_icon(const gchar *label, gchar *icon_name)
 static void
 init_label_icon_map(void)
 {
+	// Builds the hash map which maps labels to stock icons
 	static const struct {
 		const gchar *label;
 		gchar *icon;
@@ -199,6 +194,7 @@ lookup_label_icon(const gchar *label)
 static gboolean
 is_bluecurve_theme(GtkSettings *settings)
 {
+	// Checks whether or not Bluecurve is the active GTK theme...
 	const gchar *theme_env = g_getenv("GTK_THEME");
 	if (theme_env && *theme_env)
 		return g_str_has_prefix(theme_env, "Bluecurve");
@@ -246,6 +242,7 @@ gtk_module_init(gint *argc, gchar ***argv)
 			g_object_set(settings, "gtk-dialogs-use-header", FALSE, NULL);
 	}
 
+	// Load our overrides
 	override_window_class();
 	override_image_class();
 	override_button_class();

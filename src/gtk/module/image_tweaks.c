@@ -18,7 +18,7 @@
 */
 
 #include <gtk/gtk.h>
-#include "image_tweaks.h"
+#include "module.h"
 
 static void (*orig_image_realize)(GtkWidget *widget);
 static void image_realize(GtkWidget *widget);
@@ -38,7 +38,9 @@ override_image_class(void)
 {
 	// Register a 20x20 icon size for GTK_ICON_SIZE_BUTTON overrides
 	G_GNUC_BEGIN_IGNORE_DEPRECATIONS
-	button_icon_size = gtk_icon_size_register("bluecurve-button", 20, 20);
+	button_icon_size = gtk_icon_size_from_name("bluecurve-button");
+	if (button_icon_size == GTK_ICON_SIZE_INVALID)
+		button_icon_size = gtk_icon_size_register("bluecurve-button", 20, 20);
 	G_GNUC_END_IGNORE_DEPRECATIONS
 
 	// Override the GtkImage class

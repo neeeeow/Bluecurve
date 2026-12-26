@@ -18,7 +18,7 @@
 */
 
 #include <gtk/gtk.h>
-#include "scrolled_window_tweaks.h"
+#include "module.h"
 
 static void (*orig_scrolled_window_constructed)(GObject *obj);
 static void scrolled_window_constructed(GObject *obj);

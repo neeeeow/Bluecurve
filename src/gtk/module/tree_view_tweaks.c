@@ -18,7 +18,7 @@
 */
 
 #include <gtk/gtk.h>
-#include "tree_view_tweaks.h"
+#include "module.h"
 
 static void (*orig_tree_view_constructed)(GObject *obj);
 static void tree_view_constructed(GObject *obj);
@@ -59,7 +59,7 @@ static gboolean
 advance_visible_row(GtkTreeView *tree_view, GtkTreeModel *model, GtkTreePath *path, GtkTreeIter *iter)
 {
 	GtkTreeIter child;
-	if (gtk_tree_view_row_expanded(tree_view, path) && gtk_tree_model_iter_children(model, &child, iter)) {
+	if (gtk_tree_model_iter_children(model, &child, iter) && gtk_tree_view_row_expanded(tree_view, path)) {
 		*iter = child;
 		gtk_tree_path_down(path);
 		return TRUE;
@@ -179,12 +179,8 @@ tree_view_draw(GtkWidget *widget, cairo_t *cr)
 					if (draw_rules && parity)
 						render_row_background(context, cr, "odd-row", NULL, 0, row_rect.y, bin_w, row_rect.height);
 
-					if (draw_sorted && sorted_rect.width > 0) {
-						if (draw_rules && parity)
-							render_row_background(context, cr, "odd-row", "sorted", sorted_rect.x, row_rect.y, sorted_rect.width, row_rect.height);
-						else
-							render_row_background(context, cr, "even-row", "sorted", sorted_rect.x, row_rect.y, sorted_rect.width, row_rect.height);
-					}
+					if (draw_sorted && sorted_rect.width > 0)
+						render_row_background(context, cr, parity ? "odd-row" : "even-row", "sorted", sorted_rect.x, row_rect.y, sorted_rect.width, row_rect.height);
 
 					if (gtk_tree_path_compare(path, end_path) >= 0)
 						break;

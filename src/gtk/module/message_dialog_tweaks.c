@@ -18,7 +18,7 @@
 */
 
 #include <gtk/gtk.h>
-#include "message_dialog_tweaks.h"
+#include "module.h"
 
 static void (*orig_message_dialog_realize)(GtkWidget *widget);
 static void message_dialog_realize(GtkWidget *widget);

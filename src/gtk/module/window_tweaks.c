@@ -18,7 +18,7 @@
 */
 
 #include <gtk/gtk.h>
-#include "window_tweaks.h"
+#include "module.h"
 
 #define MNEMONICS_IDLE_DATA_KEY "bluecurve-mnemonics-idle"
 #define HEADERBAR_STATE_DATA_KEY "bluecurve-headerbar-state"
@@ -65,8 +65,10 @@ window_realize(GtkWidget *widget)
 	if (no_csd)
 		disable_csd(window);
 
-	// Force mnemonics to always be displayed
-	gtk_window_set_mnemonics_visible(window, TRUE);
+	// Force mnemonics to always be displayed (avoid setting mnemonics_visible_set
+	// while already TRUE, which suppresses GTK's post-map redraw in gtk_window_map())
+	if (!gtk_window_get_mnemonics_visible(window))
+		gtk_window_set_mnemonics_visible(window, TRUE);
 	if (!g_signal_handler_find(window, G_SIGNAL_MATCH_FUNC, 0, 0, NULL,
 	                           G_CALLBACK(on_mnemonics_visible_change), NULL)) {
 		g_signal_connect(window, "notify::mnemonics-visible",
@@ -153,6 +155,7 @@ disable_csd(GtkWindow *window)
 
 	g_object_ref(titlebar);
 	gtk_window_set_titlebar(window, NULL);
+	gtk_style_context_remove_class(gtk_widget_get_style_context(GTK_WIDGET(window)), "solid-csd"); // gtk 3 never clears this...
 
 	GtkWidget *window_contents = gtk_bin_get_child(GTK_BIN(window)); // The contents of the window (excluding titlebar)
 

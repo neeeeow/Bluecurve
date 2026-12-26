@@ -18,7 +18,7 @@
 */
 
 #include <gtk/gtk.h>
-#include "statusbar_tweaks.h"
+#include "module.h"
 
 #define RESIZE_GRIP_DATA_KEY "bluecurve-resize-grip"
 
@@ -182,6 +182,10 @@ add_resize_grip(GtkStatusbar *statusbar)
 	gtk_widget_add_events(grip, GDK_ENTER_NOTIFY_MASK | GDK_BUTTON_PRESS_MASK);
 	gtk_widget_set_no_show_all(grip, TRUE);
 	gtk_box_pack_end(GTK_BOX(statusbar), grip, FALSE, FALSE, 0); // Add the grip to the statusbar
+	// Keep the grip as the first PACK_END child (far-right edge) even for GtkStatusbar
+	// subclasses (e.g. PlumaStatusbar) that pack PACK_END widgets in their init(),
+	// while leaving index 0 as GtkStatusbar's internal frame
+	gtk_box_reorder_child(GTK_BOX(statusbar), grip, 1);
 
 	g_object_set_data(G_OBJECT(statusbar), RESIZE_GRIP_DATA_KEY, grip);
 	g_signal_connect_object(grip, "destroy", G_CALLBACK(on_grip_destroy), statusbar, 0);

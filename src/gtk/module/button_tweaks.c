@@ -18,7 +18,7 @@
 */
 
 #include <gtk/gtk.h>
-#include "button_tweaks.h"
+#include "module.h"
 
 #define BUTTON_IMAGE_DATA_KEY "bluecurve-button-image"
 
@@ -71,7 +71,13 @@ add_button_image(GtkButton *button)
 	*/
 	GtkWidget *existing = gtk_button_get_image(button);
 	if (existing && !g_object_get_data(G_OBJECT(existing), BUTTON_IMAGE_DATA_KEY))
-		return; // App supplied its own icon — don't overwrite it
+		return; // App supplied its own icon, don't overwrite it
+
+	if (!existing) {
+		GtkWidget *child = gtk_bin_get_child(GTK_BIN(button));
+		if (child && !GTK_IS_LABEL(child))
+			return; // App replaced the button's child with a custom widget
+	}
 
 	const gchar *icon_name = lookup_label_icon(gtk_button_get_label(button));
 	if (icon_name) {

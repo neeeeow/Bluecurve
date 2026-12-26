@@ -18,7 +18,7 @@
 */
 
 #include <gtk/gtk.h>
-#include "menu_item_tweaks.h"
+#include "module.h"
 
 static GObject *(*orig_menu_item_constructor)(GType type, guint n_construct_properties, GObjectConstructParam *construct_properties);
 static GObject *menu_item_constructor(GType type, guint n_construct_properties, GObjectConstructParam *construct_properties);
