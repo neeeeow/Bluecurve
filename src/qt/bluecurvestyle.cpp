@@ -55,7 +55,6 @@
 #define MENUBAR_HPADDING 5
 #define MENU_TOGGLE_SPACING 5
 #define MENU_ACCEL_PADDING 3
-#define MENU_ARROW_SPACING 10
 #define MENU_ARROW_WIDTH 7
 #define MENU_ARROW_HEIGHT 9
 
@@ -2193,11 +2192,10 @@ BluecurveStyle::drawControl(ControlElement control, const QStyleOption *opt,
 		const int crPadding = qBound(0, menuitem->rect.height() / 2, proxy()->pixelMetric(PM_DefaultFrameWidth, menuitem, widget)); // Vertical padding for check mark
 		QRect cr(x + MENU_XTHICKNESS, y + crPadding, toggleSize - MENU_TOGGLE_SPACING + 2*MENU_HPADDING, h - crPadding*2); // Check mark rect
 		QRect sr(x + w - MENU_HPADDING - MENU_ARROW_WIDTH - 1, y + (h - MENU_ARROW_HEIGHT)/2, MENU_ARROW_WIDTH, MENU_ARROW_HEIGHT); // arrow indicator rect
-		QRect tr((subMenu ? (sr.left() - MENU_ARROW_SPACING)
-				  : (x + w - MENU_XTHICKNESS - MENU_HPADDING - ((t >= 0) ? MENU_ACCEL_PADDING : 0))) - tab,
-				 y, tab, h); // tab/accelerator rect
+		QRect tr((subMenu ? sr.left() : (x + w - MENU_XTHICKNESS - MENU_HPADDING)) - tab, y, tab, h); // tab/accelerator rect
 		QRect ir(x + MENU_XTHICKNESS + MENU_HPADDING + toggleSize, y,
-				 qMax(0, tr.left() - (x + MENU_XTHICKNESS + MENU_HPADDING + toggleSize) - toggleSize), h); // main text rect
+				 qMax(0, tr.left() - (x + MENU_XTHICKNESS + MENU_HPADDING + toggleSize)
+					  - ((t >= 0) ? MENU_ACCEL_PADDING : 0)), h); // main text rect
 		if ( reverse ) {
 			cr = visualRect( menuitem->direction, menuitem->rect, cr );
 			sr = visualRect( menuitem->direction, menuitem->rect, sr );
@@ -3735,9 +3733,8 @@ BluecurveStyle::sizeFromContents(ContentsType contents,
 		// Set menuitem height
 		const int iconExtent = proxy()->pixelMetric(PM_SmallIconSize, menuitem, widget);
 		const QFontMetricsF fm(menuitem->font);
-		const int textHeight = qCeil(fm.ascent()) + qCeil(fm.descent()); // follows pango's logic
-		const int h = qMax(
-			textHeight + 2*MENU_YTHICKNESS,
+		const int h = qMax( // follow pango's logic for the text height
+			qCeil(fm.ascent()) + qCeil(fm.descent()) + 2*MENU_YTHICKNESS,
 			menuitem->icon.actualSize(QSize(iconExtent, iconExtent)).height());
 							
 		// Set menuitem width
@@ -3745,10 +3742,8 @@ BluecurveStyle::sizeFromContents(ContentsType contents,
 		if (contents == CT_MenuItem) {
 			const int toggleSize = qMax(menuitem->maxIconWidth - 4, RADIO_SIZE) + MENU_TOGGLE_SPACING;
 			w += size.width() + 2*MENU_HPADDING;
-			if (menuitem->menuItemType == QStyleOptionMenuItem::SubMenu) {
-				w += textHeight + MENU_ARROW_SPACING;
-				w = qMax(w, qRound(12 * fm.averageCharWidth()));
-			}
+			if (menuitem->menuItemType == QStyleOptionMenuItem::SubMenu)
+				w += MENU_ARROW_WIDTH;
 			w += 2*toggleSize;
 			if (menuitem->text.contains(u'\t'))
 				w += MENU_ACCEL_PADDING;
