@@ -76,3 +76,36 @@
 @function drawVLine($color, $x, $y, $length, $box: null) {
 	@return drawRect($color, $x, $y, 1px, $length, $box);
 }
+
+// Reusable 3D bevel and Bluecurve selection mixins
+@mixin raisedBevel($border: $border_color) {
+	@if $border != null {
+		border: 1px solid $border;
+	}
+	box-shadow: inset -1px -1px $box_shadow_dark_color, inset 1px 1px $box_shadow_light_color;
+}
+
+@mixin sunkenBevel($border: $darker_border_color) {
+	@if $border != null {
+		border: 1px solid $border;
+	}
+	box-shadow: inset 1px 1px $box_shadow_dark_color, inset -1px -1px $box_shadow_light_color;
+}
+
+@mixin selectedGradient($border: true) {
+	color: $theme_selected_fg_color;
+	@if $border {
+		border: 1px solid $menuitem_border_color;
+		box-shadow: inset -1px -1px $menuitem_dark_color, inset 1px 1px $menuitem_light_color;
+	} @else {
+		box-shadow:
+			inset -2px -2px $menuitem_dark_color,
+			inset 2px 2px $menuitem_light_color,
+			inset 0 0 0 1px $menuitem_border_color;
+	}
+	background: linear-gradient(
+		to bottom,
+		$menuitem_top_color 1px,
+		$menuitem_bottom_color
+	) border-box;
+}

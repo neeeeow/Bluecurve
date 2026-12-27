@@ -18,24 +18,26 @@
 // along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 @import 'colors';
+@import 'functions';
 
-// Panel borders
+// PANEL BORDERS
+// -------------------------------------------------------------------
+
 #XfcePanelWindow.xfce4-panel {
-	border: 1px solid $border_color;
-	box-shadow: inset -1px -1px $box_shadow_dark_color, inset 1px 1px $box_shadow_light_color;
+	@include raisedBevel;
 }
 
 #XfcePanelWindowWrapper {
 	box-shadow: inset 0px -1px $box_shadow_dark_color, inset 0px 1px $box_shadow_light_color;
 }
 
+// APPLICATION MENU BUTTON
+// -------------------------------------------------------------------
+
 // Make application menu button resemble GNOME 2 application button
 .xfce4-panel #applicationmenu-button:checked,
 .xfce4-panel #applicationmenu-button:checked:hover {
-	background-image: linear-gradient(to bottom, $menuitem_top_color, $menuitem_bottom_color);
-	color: $theme_selected_fg_color;
-	border: 1px solid $menuitem_border_color;
-	box-shadow: inset 1px 1px $menuitem_light_color, inset -1px -1px $menuitem_dark_color;
+	@include selectedGradient;
 }
 
 .xfce4-panel #applicationmenu-button:hover {
@@ -56,18 +58,22 @@
 	margin: 0px 3px 0px -1px;
 }
 
+// WORKSPACE SWITCHER & TASKLIST
+// -------------------------------------------------------------------
+
 // Set workspace switcher accent color
 .xfce4-panel widget wnck-pager:selected {
 	background-color: $theme_selected_bg_color;
 }
 
-// Fix tasklisk button padding
+// Fix tasklist button padding
 .xfce4-panel .tasklist button label {
 	margin: 0px 2px 0px -5px;
 }
 
-// Logout dialog
+// LOGOUT DIALOG
+// -------------------------------------------------------------------
+
 .xfsm-logout-dialog {
-	border: 1px solid $border_color;
-	box-shadow: inset -1px -1px $box_shadow_dark_color, inset 1px 1px $box_shadow_light_color;
+	@include raisedBevel;
 }

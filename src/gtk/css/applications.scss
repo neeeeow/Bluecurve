@@ -20,9 +20,8 @@
 @import 'colors';
 @import 'drawing';
 
-// ********************************************
-// Caja
-// ********************************************
+// CAJA
+// -------------------------------------------------------------------
 
 .caja-desktop.view *:selected,
 .caja-notebook scrolledwindow .view *:selected {
@@ -70,9 +69,8 @@
 	background-color: $theme_bg_color;
 }
 
-// ********************************************
-// Thunar
-// ********************************************
+// THUNAR
+// -------------------------------------------------------------------
 
 .thunar scrolledwindow.shortcuts-pane:not(.gtk2scrolledwindow),
 .thunar scrolledwindow.shortcuts-pane.content-frame {

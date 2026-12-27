@@ -20,9 +20,8 @@
 @import 'colors';
 @import 'drawing';
 
-// ******************************************
-// Set padding in main panels
-// ****************************************
+// SET PADDING IN MAIN PANELS
+// -------------------------------------------------------------------
 
 // Set menu bar padding to 0
 .mate-panel-menu-bar menubar {
@@ -32,7 +31,7 @@
 }
 
 .mate-panel-menu-bar menuitem {
-	padding: 3px 5px 3px 4px;
+	padding: 4px 6px 4px 5px;
 }
 
 PanelToplevel.mate-panel-menu-bar.horizontal.top > grid {
@@ -64,16 +63,14 @@ PanelToplevel.mate-panel-menu-bar.vertical.right > grid {
 	-PanelMenuBar-icon-visible: true;
 }
 
-// *******************************************
-// Panel buttons
-// *******************************************
+// PANEL BUTTONS
+// -------------------------------------------------------------------
 
 .mate-panel-menu-bar #tasklist-button,
 #PanelApplet > #showdesktop-button.toggle image {
 	background-color: $theme_bg_color;
 	padding: 0px;
-	border: 1px solid $darker_border_color;
-	box-shadow: inset -1px -1px $box_shadow_dark_color, inset 1px 1px $box_shadow_light_color;
+	@include raisedBevel($darker_border_color);
 }
 
 .mate-panel-menu-bar #tasklist-button:checked,
@@ -83,27 +80,24 @@ PanelToplevel.mate-panel-menu-bar.vertical.right > grid {
 #PanelApplet > #showdesktop-button.toggle:active image,
 #PanelApplet > #showdesktop-button.toggle:active:focus image {
 	background-color: $darker_color;
-	border: 1px solid $darker_border_color;
-	box-shadow: inset 1px 1px $box_shadow_dark_color, inset -1px -1px $box_shadow_light_color;
+	@include sunkenBevel($darker_border_color);
 }
 
 .mate-panel-menu-bar #tasklist-button:hover:not(:active),
 #PanelApplet > #showdesktop-button.toggle:hover:not(:active) image {
 	background-color: $bg_prelight_color;
-	border: 1px solid $darker_border_color;
-	box-shadow: inset -1px -1px $box_shadow_dark_color, inset 1px 1px $box_shadow_light_color;
+	@include raisedBevel($darker_border_color);
 }
 
 .mate-panel-menu-bar #tasklist-button:checked:hover,
 .mate-panel-menu-bar #tasklist-button:active:hover,
 #PanelApplet > #showdesktop-button.toggle:checked:hover image,
 #PanelApplet > #showdesktop-button.toggle:active:hover image {
-	box-shadow: inset 1px 1px $box_shadow_dark_color, inset -1px -1px $box_shadow_light_color;
+	@include sunkenBevel(null);
 }
 
-// ***************************************
-// Tasklist button padding
-// ***************************************
+// TASKLIST BUTTON PADDING
+// -------------------------------------------------------------------
 
 #tasklist-button box {
 	margin-right: 16px;
@@ -118,24 +112,21 @@ PanelToplevel.mate-panel-menu-bar.vertical.right > grid {
 	margin-left: -1px;
 }
 
-// ****************************************
-// Show desktop button applet
-// ****************************************
+// SHOW DESKTOP BUTTON APPLET
+// -------------------------------------------------------------------
 
 #PanelApplet > #showdesktop-button image,
 #PanelApplet > #showdesktop-button.toggle image {
 	padding: 0px 3px 0px 3px;
 }
 
-// ****************************************
-// Popup window
-// ****************************************
+// POPUP WINDOW
+// -------------------------------------------------------------------
 
 #MatePanelPopupWindow {
 	background-color: $theme_bg_color;
 	border-image: none;
-	border: 1px solid $border_color;
-	box-shadow: inset -1px -1px $box_shadow_dark_color, inset 1px 1px $box_shadow_light_color;
+	@include raisedBevel;
 }
 
 #MatePanelPopupWindow expander {
@@ -147,9 +138,8 @@ PanelToplevel.mate-panel-menu-bar.vertical.right > grid {
 	color: $border_color;
 }
 
-// ****************************************
-// Slider applet
-// ****************************************
+// SLIDER APPLET
+// -------------------------------------------------------------------
 
 .mate-panel-applet-slider {
 	background: transparent;
@@ -158,8 +148,7 @@ PanelToplevel.mate-panel-menu-bar.vertical.right > grid {
 .mate-panel-applet-slider frame {
 	background-color: $theme_bg_color;
 	border-image: none;
-	border: 1px solid $border_color;
-	box-shadow: inset -1px -1px $box_shadow_dark_color, inset 1px 1px $box_shadow_light_color;
+	@include raisedBevel;
 }
 
 .mate-panel-applet-slider frame frame,
@@ -174,9 +163,14 @@ PanelToplevel.mate-panel-menu-bar.vertical.right > grid {
 	color: $theme_fg_color;
 }
 
-// ****************************************
-// Advanced MATE menu
-// ****************************************
+@mixin menuGrooveFrame {
+	padding: 5px;
+	border: 1px solid $trough_bg_color;
+	box-shadow: inset 1px 1px $frame_groove_color, 1px 1px $frame_groove_color;
+}
+
+// ADVANCED MATE MENU
+// -------------------------------------------------------------------
 
 #mate-menu {
 	border: 1px solid $border_color;
@@ -184,13 +178,11 @@ PanelToplevel.mate-panel-menu-bar.vertical.right > grid {
 
 #mate-menu > widget > .horizontal {
 	padding: 5px;
-	box-shadow: inset -1px -1px $box_shadow_dark_color, inset 1px 1px $box_shadow_light_color;
+	@include raisedBevel(null);
 }
 
 #mate-menu scrolledwindow {
-	padding: 5px;
-	border: 1px solid $trough_bg_color;
-	box-shadow: inset 1px 1px $frame_groove_color, 1px 1px $frame_groove_color;
+	@include menuGrooveFrame;
 }
 
 #mate-menu scrolledwindow.content-frame {
@@ -202,14 +194,12 @@ PanelToplevel.mate-panel-menu-bar.vertical.right > grid {
 	margin: 3px 0px;
 }
 
-// ****************************************
-// Brisk menu
-// ****************************************
+// BRISK MENU
+// -------------------------------------------------------------------
 
 .brisk-menu > box {
-	border: 1px solid $border_color;
 	padding: 5px;
-	box-shadow: inset -1px -1px $box_shadow_dark_color, inset 1px 1px $box_shadow_light_color;
+	@include raisedBevel;
 }
 
 .brisk-menu > box > entry {
@@ -217,10 +207,8 @@ PanelToplevel.mate-panel-menu-bar.vertical.right > grid {
 }
 
 .brisk-menu > box > .horizontal > .vertical {
-	padding: 5px;
-	border: 1px solid $trough_bg_color;
+	@include menuGrooveFrame;
 	margin-right: 3px;
-	box-shadow: inset 1px 1px $frame_groove_color, 1px 1px $frame_groove_color;
 }
 
 .brisk-menu > box > .horizontal > .vertical > scrolledwindow {
@@ -228,17 +216,15 @@ PanelToplevel.mate-panel-menu-bar.vertical.right > grid {
 	box-shadow: none;
 }
 
-// ****************************************
-// Lock screen
-// ****************************************
+// LOCK SCREEN
+// -------------------------------------------------------------------
 
 .lock-dialog frame {
 	background-color: $theme_bg_color;
 	border-image: none;
-	border: 1px solid $border_color;
 	padding: 0px;
 	margin: 0px;
-	box-shadow: inset -1px -1px $box_shadow_dark_color, inset 1px 1px $box_shadow_light_color;
+	@include raisedBevel;
 }
 
 .lock-dialog frame > border {
@@ -251,9 +237,9 @@ PanelApplet.wnck-applet .wnck-pager:selected {
 	background-color: $theme_selected_bg_color;
 }
 
-// ****************************************
-// Panel separator image
-// ****************************************
+// PANEL SEPARATOR IMAGE
+// -------------------------------------------------------------------
+
 MatePanelAppletFrameDBus > MatePanelAppletFrameDBus {
 	-gtk-icon-source: none;
 	background: matePanelSeparatorBackground($theme_bg_color);

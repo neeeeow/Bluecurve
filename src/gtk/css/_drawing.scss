@@ -243,15 +243,13 @@
 // Paned separator and MATE panel separator grab patterns
 // ---------------------------------------------------------------------------
 
-@function panedGrabBackground($orientation, $bg-color) {
+@function _grabBarsBackground($bg-color, $is-vert-bars, $fixed-x: null) {
 	$layers: ();
-	// paned.vertical separator draws horizontal grab bars; paned.horizontal draws vertical grab bars
-	$is-vert-bars: ($orientation == horizontal);
 	$grad-dir: if($is-vert-bars, "to bottom", "to right");
 	$rep: if($is-vert-bars, "repeat-y", "repeat-x");
 
 	@for $i from 0 through 3 {
-		$cross: centerOffset(1.5px - $i * 1px);
+		$cross: if($fixed-x != null, $fixed-x - $i * 1px, centerOffset(1.5px - $i * 1px));
 		$len: unquote("calc(50% - #{14px - $i * 1px})");
 		@if $is-vert-bars {
 			$layers: append($layers, drawVLine($bg-color, $cross, 0, $len), comma);
@@ -261,7 +259,7 @@
 	}
 
 	@for $i from 0 through 3 {
-		$cross: centerOffset(1.5px - $i * 1px);
+		$cross: if($fixed-x != null, $fixed-x - $i * 1px, centerOffset(1.5px - $i * 1px));
 		$pos: unquote("calc(100% + #{11px + $i * 1px})");
 		@if $is-vert-bars {
 			$layers: append($layers, drawVLine($bg-color, $cross, $pos, 50%), comma);
@@ -271,7 +269,7 @@
 	}
 
 	@for $i from 0 through 3 {
-		$cross: centerOffset(1.5px - $i * 1px);
+		$cross: if($fixed-x != null, $fixed-x - $i * 1px, centerOffset(1.5px - $i * 1px));
 		$main: 1px + $i * 1px;
 		$pos-size: if($is-vert-bars, "#{$cross} #{$main} / 1px 5px", "#{$main} #{$cross} / 5px 1px");
 		$layers: append($layers, unquote("linear-gradient(#{$grad-dir}, #{$grab_dark_color} 1px, #{$grab_light_color} 1px, #{$grab_light_color} 2px, transparent 2px) #{$pos-size} #{$rep}"), comma);
@@ -281,27 +279,13 @@
 	@return $layers;
 }
 
+@function panedGrabBackground($orientation, $bg-color) {
+	// paned.vertical separator draws horizontal grab bars; paned.horizontal draws vertical grab bars
+	@return _grabBarsBackground($bg-color, $orientation == horizontal);
+}
+
 @function matePanelSeparatorBackground($bg-color) {
-	$layers: ();
-
-	@for $i from 0 through 3 {
-		$x: 6px - $i * 1px;
-		$layers: append($layers, drawVLine($bg-color, $x, 0, unquote("calc(50% - #{14px - $i * 1px})")), comma);
-	}
-
-	@for $i from 0 through 3 {
-		$x: 6px - $i * 1px;
-		$layers: append($layers, drawVLine($bg-color, $x, unquote("calc(100% + #{11px + $i * 1px})"), 50%), comma);
-	}
-
-	@for $i from 0 through 3 {
-		$x: 6px - $i * 1px;
-		$y: 1px + $i * 1px;
-		$layers: append($layers, unquote("linear-gradient(to bottom, #{$grab_dark_color} 1px, #{$grab_light_color} 1px, #{$grab_light_color} 2px, transparent 2px) #{$x} #{$y} / 1px 5px repeat-y"), comma);
-	}
-
-	$layers: append($layers, $bg-color, comma);
-	@return $layers;
+	@return _grabBarsBackground($bg-color, true, $fixed-x: 6px);
 }
 
 // ---------------------------------------------------------------------------

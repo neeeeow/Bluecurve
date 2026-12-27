@@ -51,7 +51,7 @@ bluecurve_compile_scss(
 bluecurve_compile_scss(
   "${CMAKE_CURRENT_SOURCE_DIR}/xfce.scss"
   "${BLUECURVE_GTK3_DIR}/xfce.css"
-  DEPENDS "${SCSS_COLORS}"
+  DEPENDS "${SCSS_COLORS}" "${SCSS_FUNCTIONS}"
 )
 
 # Copy plain shade.css and image assets
