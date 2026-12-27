@@ -31,6 +31,7 @@
 
 #include <QStyleOption>
 #include <QDialogButtonBox>
+#include <QtMath>
 
 #include <private/qcommonstyle_p.h> // we need to use private headers for animations!
 
@@ -50,11 +51,12 @@
 // GTK 2 menu consts
 #define MENU_XTHICKNESS 3
 #define MENU_YTHICKNESS 4
-#define MENU_HPADDING 4 // technically, GTK 2 used 3 here, but Qt's menu items tend to be a bit skinny...
-#define MENU_MIN_CHECK_COL 22
-#define MENU_ACCEL_SPACING 16 // add a little bit of extra spacing
+#define MENU_HPADDING 3
+#define MENUBAR_HPADDING 5
+#define MENU_TOGGLE_SPACING 5
+#define MENU_ACCEL_PADDING 3
 #define MENU_ARROW_SPACING 10
-#define MENU_ARROW_WIDTH 8
+#define MENU_ARROW_WIDTH 7
 #define MENU_ARROW_HEIGHT 9
 
 // Line edit inner border
@@ -2167,7 +2169,7 @@ BluecurveStyle::drawControl(ControlElement control, const QStyleOption *opt,
 #else
 		const int tab = menuitem->tabWidth;
 #endif
-		const int checkcol = qMax<int>(menuitem->maxIconWidth, MENU_MIN_CHECK_COL);
+		const int toggleSize = qMax(menuitem->maxIconWidth - 4, RADIO_SIZE) + MENU_TOGGLE_SPACING;
 		const int iconExtent = proxy()->pixelMetric(PM_SmallIconSize, menuitem, widget);
 		const QStringView s(menuitem->text);
 		const qsizetype t = s.indexOf(u'\t');
@@ -2189,11 +2191,13 @@ BluecurveStyle::drawControl(ControlElement control, const QStyleOption *opt,
 		int x,y,w,h;
 		menuitem->rect.getRect(&x,&y,&w,&h);
 		const int crPadding = qBound(0, menuitem->rect.height() / 2, proxy()->pixelMetric(PM_DefaultFrameWidth, menuitem, widget)); // Vertical padding for check mark
-		QRect cr(x + MENU_XTHICKNESS, y+crPadding, checkcol, h - crPadding*2); // Check mark rect
-		QRect sr(x + w - MENU_XTHICKNESS - MENU_ARROW_WIDTH, y + (h - MENU_ARROW_HEIGHT)/2, MENU_ARROW_WIDTH, MENU_ARROW_HEIGHT); // arrow indicator rect		
-		QRect tr((subMenu ? (sr.left() - MENU_ARROW_SPACING) : (x + w - MENU_XTHICKNESS - MENU_HPADDING)) - tab, y, tab, h); // tab/accelerator rect
-		QRect ir(cr.right() + MENU_HPADDING + 1, y, tr.left() - cr.right() -
-				 MENU_HPADDING - ((t >= 0) ? MENU_ACCEL_SPACING : 0) - 1, h); // main text rect
+		QRect cr(x + MENU_XTHICKNESS, y + crPadding, toggleSize - MENU_TOGGLE_SPACING + 2*MENU_HPADDING, h - crPadding*2); // Check mark rect
+		QRect sr(x + w - MENU_HPADDING - MENU_ARROW_WIDTH - 1, y + (h - MENU_ARROW_HEIGHT)/2, MENU_ARROW_WIDTH, MENU_ARROW_HEIGHT); // arrow indicator rect
+		QRect tr((subMenu ? (sr.left() - MENU_ARROW_SPACING)
+				  : (x + w - MENU_XTHICKNESS - MENU_HPADDING - ((t >= 0) ? MENU_ACCEL_PADDING : 0))) - tab,
+				 y, tab, h); // tab/accelerator rect
+		QRect ir(x + MENU_XTHICKNESS + MENU_HPADDING + toggleSize, y,
+				 qMax(0, tr.left() - (x + MENU_XTHICKNESS + MENU_HPADDING + toggleSize) - toggleSize), h); // main text rect
 		if ( reverse ) {
 			cr = visualRect( menuitem->direction, menuitem->rect, cr );
 			sr = visualRect( menuitem->direction, menuitem->rect, sr );
@@ -3730,24 +3734,33 @@ BluecurveStyle::sizeFromContents(ContentsType contents,
 
 		// Set menuitem height
 		const int iconExtent = proxy()->pixelMetric(PM_SmallIconSize, menuitem, widget);
+		const QFontMetricsF fm(menuitem->font);
+		const int textHeight = qCeil(fm.ascent()) + qCeil(fm.descent()); // follows pango's logic
 		const int h = qMax(
-				menuitem->fontMetrics.height(),
-				menuitem->icon.actualSize(QSize(iconExtent, iconExtent)).height()) + 2*MENU_YTHICKNESS;
+			textHeight + 2*MENU_YTHICKNESS,
+			menuitem->icon.actualSize(QSize(iconExtent, iconExtent)).height());
 							
 		// Set menuitem width
-		int w = size.width() + 2*MENU_XTHICKNESS;
+		int w = 2*MENU_XTHICKNESS;
 		if (contents == CT_MenuItem) {
-			w += qMax<int>(menuitem->maxIconWidth, MENU_MIN_CHECK_COL) + MENU_HPADDING; // Area reserved for icon/checkmark
-			if (menuitem->menuItemType == QStyleOptionMenuItem::SubMenu)
-				w += MENU_ARROW_SPACING + MENU_ARROW_WIDTH; // Space reserved for submenu arrow + spacing
-			else
-				w += MENU_HPADDING; // Right padding for non-submenu items
-
+			const int toggleSize = qMax(menuitem->maxIconWidth - 4, RADIO_SIZE) + MENU_TOGGLE_SPACING;
+			w += size.width() + 2*MENU_HPADDING;
+			if (menuitem->menuItemType == QStyleOptionMenuItem::SubMenu) {
+				w += textHeight + MENU_ARROW_SPACING;
+				w = qMax(w, qRound(12 * fm.averageCharWidth()));
+			}
+			w += 2*toggleSize;
 			if (menuitem->text.contains(u'\t'))
-				w += MENU_ACCEL_SPACING; // Area to separate tab/accelerator text
-		} else
+				w += MENU_ACCEL_PADDING;
+		} else {
 			// menubar items
-			w += 2*MENU_HPADDING;
+			static const QRegularExpression re(QStringLiteral("&(.)"));
+			QString text = menuitem->text;
+			const int contentWidth = (menuitem->icon.isNull() && !text.isEmpty()) ?
+				qRound(fm.horizontalAdvance(text.replace(re, QStringLiteral("\\1")))) :
+				size.width();			
+			w += contentWidth + 2*MENUBAR_HPADDING;
+		}
 		
 		size = QSize(w,h);	
 		break;
