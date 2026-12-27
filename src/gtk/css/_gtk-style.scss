@@ -1144,6 +1144,141 @@ menubar {
 }
 
 // ********************************************
+// Menu arrow
+// ********************************************
+
+@if $gtk-version == 3 {
+	menuitem arrow,
+	popover modelbutton arrow {
+		-gtk-icon-source: none;
+		border: 0;
+		min-width: 9px;
+		min-height: 9px;
+	}
+
+	menuitem arrow.right,
+	popover modelbutton arrow.right {
+		margin-right: -2px;
+		background: smallArrow(right, $button_icon_color);
+	}
+
+	menuitem:hover > arrow.right,
+	popover modelbutton:hover > arrow.right {
+		background: smallArrow(right, $theme_selected_fg_color);
+	}
+
+	menuitem:disabled > arrow.right,
+	popover modelbutton:disabled > arrow.right {
+		background: smallArrow(right, $button_icon_disabled_color, $shadow: $button_icon_shadow_color);
+	}
+
+	menuitem arrow.left,
+	popover modelbutton arrow.left {
+		margin-left: -2px;
+		background: smallArrow(left, $button_icon_color);
+	}
+
+	menuitem:hover > arrow.left,
+	popover modelbutton:hover > arrow.left {
+		background: smallArrow(left, $theme_selected_fg_color);
+	}
+
+	menuitem:disabled > arrow.left,
+	popover modelbutton:disabled > arrow.left {
+		background: smallArrow(left, $button_icon_disabled_color, $shadow: $button_icon_shadow_color);
+	}
+} @else {
+	item arrow,
+	popover modelbutton arrow {
+		-gtk-icon-source: none;
+		border: 0;
+		min-width: 16px;
+		min-height: 16px;
+	}
+
+	item arrow.right,
+	popover modelbutton arrow.right {
+		margin-right: -5px;
+		background: smallArrow(right, $button_icon_color, 0.5px, 0.5px);
+	}
+
+	item:hover > arrow.right,
+	item:selected > arrow.right,
+	popover modelbutton:hover > arrow.right,
+	popover modelbutton:selected > arrow.right,
+	popover modelbutton:hover > box > arrow.right,
+	popover modelbutton:selected > box > arrow.right {
+		background: smallArrow(right, $theme_selected_fg_color, 0.5px, 0.5px);
+	}
+
+	item:disabled > arrow.right,
+	popover modelbutton:disabled > arrow.right,
+	popover modelbutton:disabled > box > arrow.right {
+		background: smallArrow(right, $button_icon_disabled_color, 0.5px, 0.5px, $shadow: $button_icon_shadow_color);
+	}
+
+	item arrow.left,
+	popover modelbutton arrow.left {
+		background: smallArrow(left, $button_icon_color, 0.5px, 0.5px);
+	}
+
+	item:hover > arrow.left,
+	item:selected > arrow.left,
+	popover modelbutton:hover > arrow.left,
+	popover modelbutton:selected > arrow.left,
+	popover modelbutton:hover > box > arrow.left,
+	popover modelbutton:selected > box > arrow.left {
+		background: smallArrow(left, $theme_selected_fg_color, 0.5px, 0.5px);
+	}
+
+	item:disabled > arrow.left,
+	popover modelbutton:disabled > arrow.left,
+	popover modelbutton:disabled > box > arrow.left {
+		background: smallArrow(left, $button_icon_disabled_color, 0.5px, 0.5px, $shadow: $button_icon_shadow_color);
+	}
+}
+
+menu arrow.top,
+.menu arrow.top,
+menu arrow.bottom,
+.menu arrow.bottom {
+	min-height: 14px;
+	border: 1px solid $border_color;
+	box-shadow: inset -1px -1px $box_shadow_dark_color, inset 1px 1px $box_shadow_light_color;
+}
+
+menu arrow.top,
+.menu arrow.top {
+	background: smallArrow(up, $button_icon_color, $dy: -0.5px), $theme_bg_color;
+}
+
+menu arrow:hover.top,
+.menu arrow:hover.top {
+	background: smallArrow(up, $button_icon_hover_color, $dy: -0.5px), $bg_prelight_color;
+}
+
+menu arrow:disabled.top,
+.menu arrow:disabled.top {
+	background: smallArrow(up, $button_icon_disabled_color, $dy: -0.5px, $shadow: $button_icon_shadow_color), $insensitive_bg_color;
+}
+
+menu arrow.bottom,
+.menu arrow.bottom {
+	margin: 8px 0px -8px 0px;
+	background: smallArrow(down, $button_icon_color, $dy: -0.5px), $theme_bg_color;
+}
+
+menu arrow:hover.bottom,
+.menu arrow:hover.bottom {
+	background: smallArrow(down, $button_icon_hover_color, $dy: -0.5px), $bg_prelight_color;
+}
+
+menu arrow:disabled.bottom,
+.menu arrow:disabled.bottom {
+	background: smallArrow(down, $button_icon_disabled_color, $dy: -0.5px, $shadow: $button_icon_shadow_color), $insensitive_bg_color;
+}
+
+// ********************************************
 // Toolbar
 // ********************************************
 
@@ -2892,141 +3027,6 @@ notebook > header.right arrow.up:active:focus {
 notebook > header.left arrow.up:disabled,
 notebook > header.right arrow.up:disabled {
 	background: tabArrow(down, $button_icon_disabled_color, $dx: $tab-vert-dx, $shadow: $button_icon_shadow_color);
-}
-
-// ********************************************
-// Menu arrow
-// ********************************************
-
-@if $gtk-version == 3 {
-	menuitem arrow,
-	popover modelbutton arrow {
-		-gtk-icon-source: none;
-		border: 0;
-		min-width: 9px;
-		min-height: 9px;
-	}
-
-	menuitem arrow.right,
-	popover modelbutton arrow.right {
-		margin-right: -2px;
-		background: smallArrow(right, $button_icon_color);
-	}
-
-	menuitem:hover > arrow.right,
-	popover modelbutton:hover > arrow.right {
-		background: smallArrow(right, $theme_selected_fg_color);
-	}
-
-	menuitem:disabled > arrow.right,
-	popover modelbutton:disabled > arrow.right {
-		background: smallArrow(right, $button_icon_disabled_color, $shadow: $button_icon_shadow_color);
-	}
-
-	menuitem arrow.left,
-	popover modelbutton arrow.left {
-		margin-left: -2px;
-		background: smallArrow(left, $button_icon_color);
-	}
-
-	menuitem:hover > arrow.left,
-	popover modelbutton:hover > arrow.left {
-		background: smallArrow(left, $theme_selected_fg_color);
-	}
-
-	menuitem:disabled > arrow.left,
-	popover modelbutton:disabled > arrow.left {
-		background: smallArrow(left, $button_icon_disabled_color, $shadow: $button_icon_shadow_color);
-	}
-} @else {
-	item arrow,
-	popover modelbutton arrow {
-		-gtk-icon-source: none;
-		border: 0;
-		min-width: 16px;
-		min-height: 16px;
-	}
-
-	item arrow.right,
-	popover modelbutton arrow.right {
-		margin-right: -5px;
-		background: smallArrow(right, $button_icon_color, 0.5px, 0.5px);
-	}
-
-	item:hover > arrow.right,
-	item:selected > arrow.right,
-	popover modelbutton:hover > arrow.right,
-	popover modelbutton:selected > arrow.right,
-	popover modelbutton:hover > box > arrow.right,
-	popover modelbutton:selected > box > arrow.right {
-		background: smallArrow(right, $theme_selected_fg_color, 0.5px, 0.5px);
-	}
-
-	item:disabled > arrow.right,
-	popover modelbutton:disabled > arrow.right,
-	popover modelbutton:disabled > box > arrow.right {
-		background: smallArrow(right, $button_icon_disabled_color, 0.5px, 0.5px, $shadow: $button_icon_shadow_color);
-	}
-
-	item arrow.left,
-	popover modelbutton arrow.left {
-		background: smallArrow(left, $button_icon_color, 0.5px, 0.5px);
-	}
-
-	item:hover > arrow.left,
-	item:selected > arrow.left,
-	popover modelbutton:hover > arrow.left,
-	popover modelbutton:selected > arrow.left,
-	popover modelbutton:hover > box > arrow.left,
-	popover modelbutton:selected > box > arrow.left {
-		background: smallArrow(left, $theme_selected_fg_color, 0.5px, 0.5px);
-	}
-
-	item:disabled > arrow.left,
-	popover modelbutton:disabled > arrow.left,
-	popover modelbutton:disabled > box > arrow.left {
-		background: smallArrow(left, $button_icon_disabled_color, 0.5px, 0.5px, $shadow: $button_icon_shadow_color);
-	}
-}
-
-menu arrow.top,
-.menu arrow.top,
-menu arrow.bottom,
-.menu arrow.bottom {
-	min-height: 14px;
-	border: 1px solid $border_color;
-	box-shadow: inset -1px -1px $box_shadow_dark_color, inset 1px 1px $box_shadow_light_color;
-}
-
-menu arrow.top,
-.menu arrow.top {
-	background: smallArrow(up, $button_icon_color, $dy: -0.5px), $theme_bg_color;
-}
-
-menu arrow:hover.top,
-.menu arrow:hover.top {
-	background: smallArrow(up, $button_icon_hover_color, $dy: -0.5px), $bg_prelight_color;
-}
-
-menu arrow:disabled.top,
-.menu arrow:disabled.top {
-	background: smallArrow(up, $button_icon_disabled_color, $dy: -0.5px, $shadow: $button_icon_shadow_color), $insensitive_bg_color;
-}
-
-menu arrow.bottom,
-.menu arrow.bottom {
-	margin: 8px 0px -8px 0px;
-	background: smallArrow(down, $button_icon_color, $dy: -0.5px), $theme_bg_color;
-}
-
-menu arrow:hover.bottom,
-.menu arrow:hover.bottom {
-	background: smallArrow(down, $button_icon_hover_color, $dy: -0.5px), $bg_prelight_color;
-}
-
-menu arrow:disabled.bottom,
-.menu arrow:disabled.bottom {
-	background: smallArrow(down, $button_icon_disabled_color, $dy: -0.5px, $shadow: $button_icon_shadow_color), $insensitive_bg_color;
 }
 
 // ******************************************
