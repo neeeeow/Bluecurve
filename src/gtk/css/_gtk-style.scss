@@ -1152,7 +1152,7 @@ menubar {
 	popover modelbutton arrow {
 		-gtk-icon-source: none;
 		border: 0;
-		min-width: 9px;
+		min-width: 7px;
 		min-height: 9px;
 	}
 
@@ -1198,7 +1198,7 @@ menubar {
 
 	item arrow.right,
 	popover modelbutton arrow.right {
-		margin-right: -5px;
+		margin-right: -6px;
 		background: smallArrow(right, $button_icon_color, 0.5px, 0.5px);
 	}
 
