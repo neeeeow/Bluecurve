@@ -73,7 +73,7 @@
 /* Outline color */
 /*********************************************/
 
-@define-color outline_color shade(@theme_bg_color, 0.205);
+@define-color outline_color shade(@theme_bg_color, 0.4);
 
 /*********************************************/
 /* Box shadow colors */

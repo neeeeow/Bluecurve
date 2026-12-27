@@ -46,7 +46,7 @@ message_dialog_realize(GtkWidget *widget)
 	// Update spacing and border width of first GtkBox child of message dialog
 	GtkWidget *content_area = gtk_dialog_get_content_area(GTK_DIALOG(dialog));
 	if (GTK_IS_BOX(content_area)) {
-		gtk_box_set_spacing(GTK_BOX(content_area), 22);
+		gtk_box_set_spacing(GTK_BOX(content_area), 24);
 		gtk_container_set_border_width(GTK_CONTAINER(content_area), 12);
 	}
 

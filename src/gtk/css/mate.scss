@@ -166,6 +166,7 @@ PanelToplevel.mate-panel-menu-bar.vertical.right > grid {
 .mate-panel-applet-slider frame > border {
 	background-color: transparent;
 	border-style: none;
+	padding: 0;
 	box-shadow: none;
 }
 
@@ -242,6 +243,7 @@ PanelToplevel.mate-panel-menu-bar.vertical.right > grid {
 
 .lock-dialog frame > border {
 	border: 0;
+	padding: 0;
 }
 
 // Set workspace switcher accent color

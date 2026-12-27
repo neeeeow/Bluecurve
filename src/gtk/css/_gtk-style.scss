@@ -53,7 +53,7 @@ $headerbar-backdrop-btn-bg: unquote("linear-gradient(to bottom, #{$headerbar_bac
 }
 
 .view:disabled, iconview:disabled, textview:disabled, treeview:disabled {
-	background-color: $insensitive_bg_color;
+	background-color: $insensitive_base_color;
 }
 
 // ********************************************
@@ -827,13 +827,23 @@ tooltip,
 tooltip.background,
 .tooltip,
 .tooltip.background {
-	padding: 4px;
+	@if $gtk-version == 3 {
+		padding: 0;
+	} @else {
+		padding: 3px;
+	}
 	border-style: solid;
 	border-width: 1px;
 	border-color: $theme_tooltip_border_color;
 	background-color: $theme_tooltip_bg_color;
 	color: $theme_tooltip_fg_color;
 	text-shadow: none;
+}
+
+@if $gtk-version == 3 {
+	tooltip > box {
+		margin: -2px;
+	}
 }
 
 tooltip *,
@@ -880,10 +890,6 @@ button {
 	box-shadow: inset -1px -1px $box_shadow_dark_color, inset 1px 1px $box_shadow_light_color;
 }
 
-button.default {
-	border: 1px solid #000;
-}
-
 @if $gtk-version == 4 {
 	button:focus {
 		outline: 1px dotted $outline_color;
@@ -911,6 +917,21 @@ button:hover:not(:active) {
 
 button:checked:hover, button:active:hover {
 	box-shadow: inset 1px 1px $box_shadow_dark_color, inset -1px -1px $box_shadow_light_color;
+}
+
+button.default:not(:disabled),
+button.default:hover:not(:active),
+button.default:checked,
+button.default:active,
+button.default:active:focus {
+	border: 1px solid #000;
+}
+
+spinbutton button,
+spinbutton button:hover:not(:active),
+spinbutton button:active,
+spinbutton button:active:focus {
+	border-color: $border_color;
 }
 
 button:disabled, spinbutton:disabled {
@@ -960,8 +981,16 @@ toolbar .image-button {
 }
 
 @if $gtk-version == 3 {
-	spinbutton > entry ~ button {
+	spinbutton.horizontal > button {
 		margin-left: -1px;
+	}
+
+	spinbutton.vertical > button.up {
+		margin-bottom: -1px;
+	}
+
+	spinbutton.vertical > button.down {
+		margin-top: -1px;
 	}
 } @else {
 	box.toolbar button:focus,
@@ -979,8 +1008,21 @@ toolbar .image-button {
 		box-shadow: none;
 	}
 
-	spinbutton > text ~ button {
+	spinbutton.horizontal > text ~ button {
 		margin-left: -1px;
+	}
+
+	spinbutton.horizontal:dir(rtl) > text ~ button {
+		margin-left: 0;
+		margin-right: -1px;
+	}
+
+	spinbutton.vertical > button.up {
+		margin-bottom: -1px;
+	}
+
+	spinbutton.vertical > button.down {
+		margin-top: -1px;
 	}
 }
 
@@ -1005,7 +1047,7 @@ menubar {
 	}
 
 	menuitem, popover modelbutton {
-		padding: 3px 5px 3px 6px;
+		padding: 3px 5px;
 		border: 1px solid transparent;
 	}
 
@@ -1178,7 +1220,7 @@ scale.vertical trough {
 	@if $gtk-version == 3 {
 		padding-top: 14px;
 		padding-bottom: 14px;
-		margin: 0 7px;
+		margin: 0 6px;
 	} @else {
 		padding-top: 0px;
 		padding-bottom: 0px;
@@ -1275,18 +1317,18 @@ levelbar.discrete trough {
 }
 
 progressbar.vertical trough {
-	padding: 0px 1px;
+	min-width: 22px;
+}
+
+progressbar.vertical progress {
+	min-width: 20px;
 }
 
 progressbar.horizontal trough {
-	padding: 1px 0px;
+	min-height: 20px;
 }
 
-progressbar.vertical trough, progressbar.vertical progress {
-	min-width: 18px;
-}
-
-progressbar.horizontal trough, progressbar.horizontal progress {
+progressbar.horizontal progress {
 	min-height: 18px;
 }
 
@@ -1371,8 +1413,13 @@ scrollbar slider {
 	padding: 1px;
 }
 
-scrollbar slider:hover {
+scrollbar slider:hover,
+scrollbar slider:active {
 	background-color: $bg_prelight_color;
+}
+
+scrollbar slider:disabled {
+	background-color: $insensitive_bg_color;
 }
 
 scrollbar.vertical slider {
@@ -1381,8 +1428,13 @@ scrollbar.vertical slider {
 	background: scrollbarSliderBackground(vertical, $theme_bg_color, $scrollbar-grab-shift);
 }
 
-scrollbar.vertical slider:hover {
+scrollbar.vertical slider:hover,
+scrollbar.vertical slider:active {
 	background: scrollbarSliderBackground(vertical, $bg_prelight_color, $scrollbar-grab-shift);
+}
+
+scrollbar.vertical slider:disabled {
+	background: scrollbarSliderBackground(vertical, $insensitive_bg_color, $scrollbar-grab-shift);
 }
 
 scrollbar.horizontal slider {
@@ -1391,8 +1443,13 @@ scrollbar.horizontal slider {
 	background: scrollbarSliderBackground(horizontal, $theme_bg_color, $scrollbar-grab-shift);
 }
 
-scrollbar.horizontal slider:hover {
+scrollbar.horizontal slider:hover,
+scrollbar.horizontal slider:active {
 	background: scrollbarSliderBackground(horizontal, $bg_prelight_color, $scrollbar-grab-shift);
+}
+
+scrollbar.horizontal slider:disabled {
+	background: scrollbarSliderBackground(horizontal, $insensitive_bg_color, $scrollbar-grab-shift);
 }
 
 @if $gtk-version == 3 {
@@ -1965,6 +2022,7 @@ notebook.frame > header.right tab:first-child:checked {
 
 @if $gtk-version == 3 {
 	frame > border {
+		padding: 1px;
 		border: 1px solid $medium_border_color;
 	}
 
@@ -1972,7 +2030,7 @@ notebook.frame > header.right tab:first-child:checked {
 		border: 1px solid transparent;
 	}
 
-	frame > label {
+	frame > border + label {
 		padding: 0 5px;
 		color: $darker_border_color;
 	}
@@ -1980,13 +2038,13 @@ notebook.frame > header.right tab:first-child:checked {
 	frame.border-inset > border {
 		padding: 1px;
 		border: 1px solid $border_color;
-		box-shadow: inset 0 0 1px 1px $frame_shadow_color, inset -1px -1px 0 0 $frame_light_color;
+		box-shadow: inset 1px 1px 0 0 $frame_shadow_color, inset -1px -1px 0 0 $frame_light_color;
 	}
 
 	frame.border-outset > border {
 		padding: 1px;
 		border: 1px solid $border_color;
-		box-shadow: inset 0 0 1px 1px $frame_shadow_color, inset 1px 1px 0 0 $frame_light_color;
+		box-shadow: inset -1px -1px 0 0 $frame_shadow_color, inset 1px 1px 0 0 $frame_light_color;
 	}
 
 	frame.border-groove,
@@ -2018,6 +2076,7 @@ notebook.frame > header.right tab:first-child:checked {
 	}
 } @else {
 	frame {
+		padding: 1px;
 		border: 1px solid $medium_border_color;
 	}
 
@@ -2032,13 +2091,13 @@ notebook.frame > header.right tab:first-child:checked {
 	frame.border-inset {
 		padding: 1px;
 		border: 1px solid $border_color;
-		box-shadow: inset 0 0 1px 1px $frame_shadow_color, inset -1px -1px 0 0 $frame_light_color;
+		box-shadow: inset 1px 1px 0 0 $frame_shadow_color, inset -1px -1px 0 0 $frame_light_color;
 	}
 
 	frame.border-outset {
 		padding: 1px;
 		border: 1px solid $border_color;
-		box-shadow: inset 0 0 1px 1px $frame_shadow_color, inset 1px 1px 0 0 $frame_light_color;
+		box-shadow: inset -1px -1px 0 0 $frame_shadow_color, inset 1px 1px 0 0 $frame_light_color;
 	}
 
 	frame.border-groove,
@@ -2065,7 +2124,7 @@ notebook.frame > header.right tab:first-child:checked {
 			1px 0 $trough_bg_color;
 	}
 
-	frame > label {
+	frame > label:first-child {
 		background-color: $theme_bg_color;
 		color: $darker_border_color;
 		margin: 0 5px;
@@ -2083,6 +2142,8 @@ statusbar {
 }
 
 statusbar frame,
+statusbar frame > border,
+statusbar frame > border.flat,
 statusbar border,
 statusbar box,
 statusbar label {
@@ -2093,7 +2154,12 @@ statusbar label {
 
 @if $gtk-version == 3 {
 	statusbar frame {
-		padding: 0 1px;
+		padding: 0 2px 2px 2px;
+	}
+
+	statusbar frame > border,
+	statusbar frame > border.flat {
+		padding: 0;
 	}
 
 	statusbar button {
@@ -2120,11 +2186,7 @@ statusbar label {
 } @else {
 	statusbar > box {
 		margin: 0;
-		padding: 1px 2px 1px;
-	}
-
-	statusbar box label {
-		padding-bottom: 1px;
+		padding: 0 2px 2px 2px;
 	}
 }
 
@@ -2175,32 +2237,43 @@ row {
 
 separator {
 	padding: 0px;
-	border-top: 1px solid $separator_darker_color; // horizontal separator color
-	border-left: 1px solid $medium_border_color; // vertical separator color
 	-gtk-icon-source: none;
 }
 
 separator.horizontal {
-	margin: 1px 0px 1px 0px;
+	min-width: 1px;
+	border-top: 1px solid $separator_darker_color;
+}
+
+separator.vertical {
+	min-height: 1px;
+	border-left: 1px solid $medium_border_color;
 }
 
 @if $gtk-version == 3 {
 	toolbar separator {
-		margin: 6px;
+		border-left: 1px solid $medium_border_color;
+		margin: 6px 5px 6px 6px;
+	}
+
+	toolbar.vertical separator {
+		border-left: none;
+		border-top: 1px solid $separator_darker_color;
+		margin: 6px 6px 5px 6px;
 	}
 } @else {
 	box.toolbar separator,
 	box.primary-toolbar separator {
-		margin: 6px;
+		margin: 6px 5px 6px 6px;
 	}
 }
 
 menu separator,
 popover separator.horizontal {
-	margin: 4px 6px 6px 6px;
+	margin: 6px 6px 8px 6px;
 	padding: 1px 0px 1px 0px;
 	border: none;
-	box-shadow: inset 0px 1px $separator_darker_color, inset 0px -1px $theme_selected_fg_color;
+	box-shadow: inset 0px 1px $separator_darker_color, inset 0px -1px $box_shadow_light_color;
 }
 
 list separator.horizontal {
@@ -2257,8 +2330,12 @@ checkbutton:hover, checkbutton:active:focus, radiobutton:hover, radiobutton:acti
 
 checkbutton label, radiobutton label {
 	margin: 0 0 0 1px;
-	padding: if($gtk-version == 3, 0 0 0 1px, 0 2px 0 1px);
+	padding: 1px;
 	border: 1px dotted transparent;
+}
+
+checkbutton label:dir(rtl), radiobutton label:dir(rtl) {
+	margin: 0 2px 0 0;
 }
 
 checkbutton:active label, radiobutton:active label {
@@ -2273,8 +2350,15 @@ check, radio {
 	-gtk-icon-source: none;
 	min-width: 16px;
 	min-height: 16px;
-	margin: if($gtk-version == 3, 2px 0px 0px 1px, 3px 0px 2px 1px);
 	background-position: 0 0;
+}
+
+checkbutton check, radiobutton radio {
+	margin: if($gtk-version == 3, 1px 0px 0px 1px, 3px 0px 2px 1px);
+}
+
+checkbutton check:dir(rtl), radiobutton radio:dir(rtl) {
+	margin: if($gtk-version == 3, 1px 0px 0px 0px, 3px 0px 2px 0px);
 }
 
 check:active, check:active:focus, radio:active, radio:active:focus {
@@ -2340,7 +2424,7 @@ radio:indeterminate:active {
 	menuitem radio,
 	popover check,
 	popover radio {
-		margin: 0 5px 0 4px;
+		margin: 0 5px;
 		padding: 0;
 		background: none;
 		min-width: 8px;
@@ -2531,7 +2615,7 @@ switch:hover slider {
 // ********************************************
 
 combobox entry {
-	padding: 4px;
+	padding: 4px 3px;
 }
 
 combobox button {
@@ -2841,6 +2925,7 @@ notebook > header.right arrow.up:disabled {
 
 	menuitem arrow.left,
 	popover modelbutton arrow.left {
+		margin-left: -2px;
 		background: smallArrow(left, $button_icon_color);
 	}
 
@@ -2955,7 +3040,7 @@ treeview, listview, list {
 
 @if $gtk-version == 3 {
 	// GTK 2 style treeview from module
-	treeview.view.gtk2treeview.cell:not(:selected) {
+	treeview.view.gtk2treeview.cell:not(:selected):not(.progressbar):not(.trough) {
 		background-color: transparent;
 	}
 
@@ -2973,21 +3058,17 @@ treeview, listview, list {
 	}
 
 	treeview.view.gtk2treeview.even-row:disabled {
-		background-color: $insensitive_bg_color;
+		background-color: $insensitive_base_color;
 	}
 
 	treeview.view.gtk2treeview.odd-row:disabled,
 	treeview.view.gtk2treeview.even-row.sorted:disabled {
-		background-color: shade($insensitive_bg_color, 0.93);
+		background-color: shade($insensitive_base_color, 0.93);
 	}
 
 	treeview.view.gtk2treeview.odd-row.sorted:disabled {
-		background-color: shade($insensitive_bg_color, 0.865);
+		background-color: shade($insensitive_base_color, 0.865);
 	}
-}
-
-treeview.view {
-	padding: 0 1px;
 }
 
 treeview.view.progressbar,
@@ -2998,11 +3079,12 @@ treeview.view.progressbar:hover {
 treeview.view.trough,
 treeview.view.trough:hover,
 treeview.view.trough:selected {
+	background-color: $theme_bg_color;
 	border-style: solid;
 	border-width: 1px;
 	border-color: $border_color;
 	color: $theme_fg_color;
-	padding: 0px;
+	padding: 1px;
 }
 
 // ******************************************
@@ -3149,7 +3231,7 @@ printdialog stack grid.vertical {
 
 @if $gtk-version == 3 {
 	expander title {
-		padding: 1px;
+		padding: 2px;
 	}
 
 	expander title:hover {
@@ -3160,8 +3242,12 @@ printdialog stack grid.vertical {
 		min-width: 16px;
 		min-height: 16px;
 		-gtk-icon-source: -gtk-icontheme("pan-end-symbolic");
-		padding: 0 4px 0 1px;
+		padding: 0 4px 0 0;
 		color: $theme_fg_color;
+	}
+
+	expander arrow:dir(rtl) {
+		padding: 0 0 0 4px;
 	}
 
 	expander arrow:checked {
@@ -3169,7 +3255,7 @@ printdialog stack grid.vertical {
 	}
 } @else {
 	expander-widget title {
-		padding: 1px;
+		padding: 2px;
 	}
 
 	expander-widget title:hover {
@@ -3180,8 +3266,12 @@ printdialog stack grid.vertical {
 		min-width: 16px;
 		min-height: 16px;
 		-gtk-icon-source: -gtk-icontheme("pan-end-symbolic");
-		padding: 0 4px 0 1px;
+		padding: 0 4px 0 0;
 		color: $theme_fg_color;
+	}
+
+	expander-widget expander:dir(rtl) {
+		padding: 0 0 0 4px;
 	}
 
 	expander-widget expander:checked {
