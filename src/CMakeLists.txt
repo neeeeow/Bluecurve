@@ -67,6 +67,7 @@ function(bluecurve_install_theme_subdir SUBDIR TARGET_NAME)
 endfunction()
 
 add_subdirectory(gtk)
+add_subdirectory(qt)
 add_subdirectory(themes)
 add_subdirectory(metacity)
 add_subdirectory(xfwm4)

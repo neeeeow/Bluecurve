@@ -1,9 +1,7 @@
 add_library(bluecurve MODULE
   bits.c
   bluecurve_rc_style.c
-  bluecurve_rc_style.h
   bluecurve_style.c
-  bluecurve_style.h
   bluecurve_theme_main.c
   extract-alpha.c
 )

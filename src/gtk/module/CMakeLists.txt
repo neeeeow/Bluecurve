@@ -15,10 +15,10 @@ target_link_libraries(bluecurve-gtk-module PRIVATE PkgConfig::GTK3 PkgConfig::GM
 
 install(TARGETS bluecurve-gtk-module LIBRARY DESTINATION "${GTK3_LIBDIR}/gtk-3.0/modules")
 
+# Automatically set environment variables to load the module
 if (IS_DIRECTORY "${GTK3_PREFIX}/lib/environment.d")
   install(FILES 90-bluecurve-gtk-module.conf DESTINATION "${GTK3_PREFIX}/lib/environment.d")
 endif()
-
 if (IS_DIRECTORY "/etc/profile.d")
   install(FILES bluecurve-gtk-module.sh DESTINATION /etc/profile.d)
 endif()
