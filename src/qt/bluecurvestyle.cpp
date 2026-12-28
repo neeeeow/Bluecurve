@@ -2192,10 +2192,11 @@ BluecurveStyle::drawControl(ControlElement control, const QStyleOption *opt,
 		const int crPadding = qBound(0, menuitem->rect.height() / 2, proxy()->pixelMetric(PM_DefaultFrameWidth, menuitem, widget)); // Vertical padding for check mark
 		QRect cr(x + MENU_XTHICKNESS, y + crPadding, toggleSize - MENU_TOGGLE_SPACING + 2*MENU_HPADDING, h - crPadding*2); // Check mark rect
 		QRect sr(x + w - MENU_HPADDING - MENU_ARROW_WIDTH - 1, y + (h - MENU_ARROW_HEIGHT)/2, MENU_ARROW_WIDTH, MENU_ARROW_HEIGHT); // arrow indicator rect
-		QRect tr((subMenu ? sr.left() : (x + w - MENU_XTHICKNESS - MENU_HPADDING)) - tab, y, tab, h); // tab/accelerator rect
+		QRect tr((subMenu ? sr.left() : (x + w - MENU_XTHICKNESS - MENU_HPADDING))
+				 - ((t >= 0) ? MENU_ACCEL_PADDING : 0) - tab, y, tab, h); // tab/accelerator rect
 		QRect ir(x + MENU_XTHICKNESS + MENU_HPADDING + toggleSize, y,
-				 qMax(0, tr.left() - (x + MENU_XTHICKNESS + MENU_HPADDING + toggleSize)
-					  - ((t >= 0) ? MENU_ACCEL_PADDING : 0)), h); // main text rect
+				 qMax(0, tr.left() - (x + MENU_XTHICKNESS + MENU_HPADDING + toggleSize)), h); // main text rect
+
 		if ( reverse ) {
 			cr = visualRect( menuitem->direction, menuitem->rect, cr );
 			sr = visualRect( menuitem->direction, menuitem->rect, sr );
