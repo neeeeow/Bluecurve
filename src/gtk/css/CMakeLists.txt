@@ -1,5 +1,3 @@
-find_program(SASSC_EXECUTABLE sassc REQUIRED)
-
 set(BLUECURVE_GTK3_DIR "${THEMES_BUILD_DIR}/Bluecurve/gtk-3.0")
 set(BLUECURVE_GTK4_DIR "${THEMES_BUILD_DIR}/Bluecurve/gtk-4.0")
 
@@ -68,7 +66,6 @@ foreach(IMG_FILE IN LISTS GTK_CSS_IMG_FILES)
 endforeach()
 
 # Symlink shared GTK 3 files into Bluecurve/gtk-4.0
-set(SHARED_CSS_FILES applications.css mate.css shade.css xfce.css)
 foreach(CSS_FILE IN LISTS SHARED_CSS_FILES)
   bluecurve_create_symlink(
     "../gtk-3.0/${CSS_FILE}"

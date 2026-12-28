@@ -1,6 +1,3 @@
-find_program(PYTHON3_EXECUTABLE python3 REQUIRED)
-find_program(GTK_UPDATE_ICON_CACHE gtk-update-icon-cache REQUIRED)
-
 set(BLUECURVE_ICON_DIR "${CMAKE_CURRENT_BINARY_DIR}/Bluecurve")
 set(BLUECURVE_ICON_CACHE "${BLUECURVE_ICON_DIR}/icon-theme.cache")
 set(ICONTHEME_DIR "${CMAKE_CURRENT_SOURCE_DIR}/sheets")
@@ -23,12 +20,12 @@ set(ICON_BUILD_COMMANDS
 
 foreach(ICONTHEME_FILE IN LISTS ICONTHEME_FILES)
   list(APPEND ICON_BUILD_COMMANDS
-    COMMAND "${PYTHON3_EXECUTABLE}" -B "${ICONTHEME_SCRIPT}" "${ICONTHEME_FILE}" "${BLUECURVE_ICON_DIR}"
+    COMMAND "${Python3_EXECUTABLE}" -B "${ICONTHEME_SCRIPT}" "${ICONTHEME_FILE}" "${BLUECURVE_ICON_DIR}"
   )
 endforeach()
 
 list(APPEND ICON_BUILD_COMMANDS
-  COMMAND "${PYTHON3_EXECUTABLE}" -B -c
+  COMMAND "${Python3_EXECUTABLE}" -B -c
     "list(__import__('os').symlink(d.name, d.parent / (d.name + '@2x')) for d in sorted(__import__('pathlib').Path(__import__('sys').argv[1]).iterdir()) if d.is_dir() and not d.is_symlink() and d.name != 'cursors')"
     "${BLUECURVE_ICON_DIR}"
   COMMAND "${GTK_UPDATE_ICON_CACHE}" -f "${BLUECURVE_ICON_DIR}"

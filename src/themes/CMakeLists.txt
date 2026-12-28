@@ -1,6 +1,5 @@
 bluecurve_discover_themes(GTK_THEMES)
 
-set(SHARED_CSS_FILES applications.css mate.css shade.css xfce.css)
 set(BLUECURVE_GTK3_DIR "${THEMES_BUILD_DIR}/Bluecurve/gtk-3.0")
 set(GTK_THEMES_OUTPUTS "")
 
@@ -20,7 +19,7 @@ foreach(THEME IN LISTS GTK_THEMES)
 
   # Color variants symlink their shared stylesheets & images to Bluecurve
   if (NOT THEME STREQUAL "Bluecurve")
-    foreach(CSS_FILE IN LISTS SHARED_CSS_FILES)
+    foreach(CSS_FILE IN LISTS SHARED_CSS_FILES ITEMS gtk-style.css)
       bluecurve_create_symlink(
         "../../Bluecurve/gtk-3.0/${CSS_FILE}"
         "${THEME_DST}/gtk-3.0/${CSS_FILE}"
@@ -33,16 +32,6 @@ foreach(THEME IN LISTS GTK_THEMES)
       )
     endforeach()
 
-    bluecurve_create_symlink(
-      "../../Bluecurve/gtk-3.0/gtk-style.css"
-      "${THEME_DST}/gtk-3.0/gtk-style.css"
-      GTK_THEMES_OUTPUTS
-    )
-    bluecurve_create_symlink(
-      "../../Bluecurve/gtk-4.0/gtk-style.css"
-      "${THEME_DST}/gtk-4.0/gtk-style.css"
-      GTK_THEMES_OUTPUTS
-    )
     bluecurve_create_symlink(
       "../../Bluecurve/gtk-3.0/img"
       "${THEME_DST}/gtk-3.0/img"

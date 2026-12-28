@@ -1,6 +1,3 @@
-pkg_get_variable(GTK3_LIBDIR gtk+-3.0 libdir)
-pkg_check_modules(GMODULE REQUIRED gmodule-2.0)
-
 add_library(bluecurve-gtk-module MODULE
   main.c
   window_tweaks.c
@@ -13,14 +10,13 @@ add_library(bluecurve-gtk-module MODULE
   message_dialog_tweaks.c
 )
 
-target_include_directories(bluecurve-gtk-module PRIVATE ${GTK3_INCLUDE_DIRS} ${GMODULE_INCLUDE_DIRS})
-target_compile_options(bluecurve-gtk-module PRIVATE ${GTK3_CFLAGS_OTHER} ${GMODULE_CFLAGS_OTHER} -fvisibility=hidden)
-target_link_libraries(bluecurve-gtk-module PRIVATE ${GTK3_LIBRARIES} ${GMODULE_LIBRARIES})
+target_compile_options(bluecurve-gtk-module PRIVATE -fvisibility=hidden)
+target_link_libraries(bluecurve-gtk-module PRIVATE PkgConfig::GTK3 PkgConfig::GMODULE)
 
-install(TARGETS bluecurve-gtk-module LIBRARY DESTINATION ${GTK3_LIBDIR}/gtk-3.0/modules)
+install(TARGETS bluecurve-gtk-module LIBRARY DESTINATION "${GTK3_LIBDIR}/gtk-3.0/modules")
 
-if (IS_DIRECTORY "/usr/lib/environment.d")
-  install(FILES 90-bluecurve-gtk-module.conf DESTINATION ${GTK3_PREFIX}/lib/environment.d)
+if (IS_DIRECTORY "${GTK3_PREFIX}/lib/environment.d")
+  install(FILES 90-bluecurve-gtk-module.conf DESTINATION "${GTK3_PREFIX}/lib/environment.d")
 endif()
 
 if (IS_DIRECTORY "/etc/profile.d")
