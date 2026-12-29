@@ -27,15 +27,15 @@ style "bluecurve-default"
   xthickness = 1
   ythickness = 1
 
-  bg[NORMAL]      = "#e6e6e6"
-  bg[PRELIGHT]    = "#f5f5f5"
-  bg[ACTIVE]      = "#cccccc"
-  bg[SELECTED]    = "#4464ac"
-  bg[INSENSITIVE] = "#eeeeee"
+  bg[NORMAL]      = "#dcdcdc"
+  bg[PRELIGHT]    = "#eaeaea"
+  bg[ACTIVE]      = "#c3c3c3"
+  bg[SELECTED]    = "#0a5f89"
+  bg[INSENSITIVE] = "#dcdcdc"
 
-  base[SELECTED]  = "#4464ac"
-  base[ACTIVE]    = "#5e7ab7"
-  base[INSENSITIVE] = "#f0f0f0"
+  base[SELECTED]  = "#0a5f89"
+  base[ACTIVE]    = "#0a5f89"
+  base[INSENSITIVE] = "#ffffff"
 
   text[SELECTED]  = "#ffffff"
   text[ACTIVE]    = "#ffffff"
@@ -44,7 +44,7 @@ style "bluecurve-default"
   fg[ACTIVE]      = "#000000"
   fg[PRELIGHT]    = "#000000"
   fg[SELECTED]    = "#ffffff"
-  fg[INSENSITIVE] = "#777777"
+  fg[INSENSITIVE] = "#8f8f8f"
 
   engine "bluecurve" 
   {
@@ -75,7 +75,7 @@ style "bluecurve-menu-item" = "bluecurve-default"
   xthickness = 3
   ythickness = 4 
 
-  bg[SELECTED]  = "#4464ac"
+  bg[SELECTED]  = "#0a5f89"
   fg[PRELIGHT]  = "#ffffff"
 }
 
@@ -106,7 +106,7 @@ style "bluecurve-tooltips" = "bluecurve-default"
 {
   xthickness = 4
   ythickness = 4
-  bg[NORMAL] = { 1.0,1.0,0.75 }
+  bg[NORMAL] = "#ffffdc"
 }
 
 style "metacity-frame"
