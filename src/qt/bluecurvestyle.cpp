@@ -87,12 +87,14 @@ scalePainter(QPainter *p, const QRect &rect)
 	if (qFuzzyCompare(dpr, qreal(1.0)))
 		return rect;
 
-	const QTransform dt = p->deviceTransform();
-	// if the device has rotate, shear, or projection transformations, then we don't do anything.
-	// of course, if it is an identity matrix we also skip, because then there's nothing to
-	// invert.
-	if (dt.type() > QTransform::TxScale || dt.isIdentity())
-		return rect;
+    const QTransform dt = p->deviceTransform();
+    if (dt.type() > QTransform::TxScale || !dt.isInvertible()
+        || dt.m11() <= 0 || dt.m22() <= 0
+        || (qFuzzyCompare(dt.m11(), qreal(1.0)) && qFuzzyCompare(dt.m22(), qreal(1.0))))
+		// if the device has rotate, shear, or projection transformations, then we don't do anything.
+		// of course, if it is an identity matrix we also skip, because then there's nothing to
+		// invert.
+        return rect;
 
 	// Invert the device transform
 	p->setWorldTransform(dt.inverted(), true);
