@@ -62,7 +62,7 @@ cd Bluecurve
 ```
 
 > [!CAUTION]
-> You must either download the latest release or clone the git repository. Simply downloading the repository as a .zip file breaks permissions!
+> You must either download the latest release or clone the git repository. Simply downloading the repository as a .zip file breaks symlinks and permissions!
 
 ### 2. Compile & install
 
