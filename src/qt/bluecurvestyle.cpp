@@ -87,13 +87,13 @@ scalePainter(QPainter *p, const QRect &rect)
 	if (qFuzzyCompare(dpr, qreal(1.0)))
 		return rect;
 
-    const QTransform dt = p->deviceTransform();
-    if (dt.type() > QTransform::TxScale || !dt.isInvertible()
-        || dt.m11() <= 0 || dt.m22() <= 0
-        || (qFuzzyCompare(dt.m11(), qreal(1.0)) && qFuzzyCompare(dt.m22(), qreal(1.0))))
+	const QTransform dt = p->deviceTransform();
+	if (dt.type() > QTransform::TxScale || !dt.isInvertible()
+		|| dt.m11() <= 0 || dt.m22() <= 0
+		|| (qFuzzyCompare(dt.m11(), qreal(1.0)) && qFuzzyCompare(dt.m22(), qreal(1.0))))
 		// if the device has rotate, shear, or projection transformations, then we don't do anything.
 		// we also skip non-invertable and unscaled transforms.
-        return rect;
+		return rect;
 
 	// Invert the device transform
 	p->setWorldTransform(dt.inverted(), true);
@@ -2155,7 +2155,7 @@ BluecurveStyle::drawControl(ControlElement control, const QStyleOption *opt,
 			p->save();
 			const QRect r(scalePainter(p, menuitem->rect));
 			if (r.width() >= 13 && r.height() >= 3) {
-	 			p->setPen(cdata->btnShades[2]);
+				p->setPen(cdata->btnShades[2]);
 				p->drawLine(r.left() + 6, r.center().y() - 1, r.right() - 6, r.center().y() - 1);
 				p->setPen(Qt::white);
 				p->drawLine(r.left() + 6, r.center().y(), r.right() - 6, r.center().y());
