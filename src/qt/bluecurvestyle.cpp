@@ -92,8 +92,7 @@ scalePainter(QPainter *p, const QRect &rect)
         || dt.m11() <= 0 || dt.m22() <= 0
         || (qFuzzyCompare(dt.m11(), qreal(1.0)) && qFuzzyCompare(dt.m22(), qreal(1.0))))
 		// if the device has rotate, shear, or projection transformations, then we don't do anything.
-		// of course, if it is an identity matrix we also skip, because then there's nothing to
-		// invert.
+		// we also skip non-invertable and unscaled transforms.
         return rect;
 
 	// Invert the device transform
