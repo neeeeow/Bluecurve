@@ -2,7 +2,7 @@
   Bluecurve Qt5/6 style.
 
   Copyright (c) 2025-2027 neeeeow
-  Author: neeeeow (https://github.com/neeeeow/Bluecurve-Qt)
+  Author: neeeeow (https://github.com/neeeeow/Bluecurve)
 
   Based on the Bluecurve Qt3 style:
   Copyright (c) 2002 Red Hat, Inc.
@@ -532,6 +532,75 @@ BluecurveStyle::unpolish(QWidget *widget)
 	}
 
 	QCommonStyle::unpolish(widget);
+}
+
+QPalette
+BluecurveStyle::standardPalette() const
+{
+	// Colors taken directly from src/themes/Bluecurve/gtkrc
+	const QColor bgNormal(0xe6, 0xe6, 0xe6);        // bg[NORMAL]
+	const QColor bgPrelight(0xf5, 0xf5, 0xf5);      // bg[PRELIGHT]
+	const QColor bgActive(0xcc, 0xcc, 0xcc);        // bg[ACTIVE]
+	const QColor bgSelected(0x44, 0x64, 0xac);      // bg[SELECTED] / base[SELECTED]
+	const QColor bgInsensitive(0xee, 0xee, 0xee);   // bg[INSENSITIVE]
+
+	const QColor baseNormal(0xff, 0xff, 0xff);      // base[NORMAL] (GTK 2 default)
+	const QColor baseActive(0x5e, 0x7a, 0xb7);      // base[ACTIVE] (unfocused selection)
+	const QColor baseInsensitive(0xf0, 0xf0, 0xf0); // base[INSENSITIVE]
+
+	const QColor fgNormal(0x00, 0x00, 0x00);        // fg[NORMAL] / text[NORMAL]
+	const QColor fgSelected(0xff, 0xff, 0xff);      // fg[SELECTED] / text[SELECTED] / text[ACTIVE]
+	const QColor fgInsensitive(0x77, 0x77, 0x77);   // fg[INSENSITIVE]
+
+	const QColor toolTipBase(0xff, 0xff, 0xbf);     // bluecurve-tooltips bg[NORMAL] = { 1.0, 1.0, 0.75 }
+	const QColor light(0xff, 0xff, 0xff);
+	const QColor dark = shade(bgNormal, shadeFactors[5]);
+	const QColor darkDisabled = shade(bgInsensitive, shadeFactors[5]);
+	const QColor shadow = shade(bgNormal, shadeFactors[6]);
+	const QColor shadowDisabled = shade(bgInsensitive, shadeFactors[6]);
+	const QColor altBase = shade(baseNormal, 0.93);
+	const QColor altBaseDisabled = shade(baseInsensitive, 0.93);
+
+	QColor placeholder = fgNormal;
+	placeholder.setAlpha(128);
+	QColor placeholderDisabled = fgInsensitive;
+	placeholderDisabled.setAlpha(128);
+
+	QPalette palette(fgNormal, bgNormal, light, dark, bgActive,
+					 fgNormal, fgSelected, baseNormal, bgNormal);
+
+	palette.setColor(QPalette::Midlight, bgPrelight);
+	palette.setColor(QPalette::Shadow, shadow);
+	palette.setColor(QPalette::AlternateBase, altBase);
+	palette.setColor(QPalette::ToolTipBase, toolTipBase);
+	palette.setColor(QPalette::ToolTipText, fgNormal);
+	palette.setColor(QPalette::Link, QColor(0x00, 0x00, 0xee));
+	palette.setColor(QPalette::LinkVisited, QColor(0x55, 0x1a, 0x8b));
+	palette.setColor(QPalette::PlaceholderText, placeholder);
+
+	palette.setColor(QPalette::Active, QPalette::Highlight, bgSelected);
+	palette.setColor(QPalette::Inactive, QPalette::Highlight, baseActive);
+	palette.setColor(QPalette::Disabled, QPalette::Highlight, bgSelected);
+	palette.setColor(QPalette::HighlightedText, fgSelected);
+
+#if QT_VERSION >= QT_VERSION_CHECK(6, 6, 0)
+	palette.setColor(QPalette::Active, QPalette::Accent, bgSelected);
+	palette.setColor(QPalette::Inactive, QPalette::Accent, baseActive);
+	palette.setColor(QPalette::Disabled, QPalette::Accent, bgSelected);
+#endif
+
+	palette.setColor(QPalette::Disabled, QPalette::Window, bgInsensitive);
+	palette.setColor(QPalette::Disabled, QPalette::Button, bgInsensitive);
+	palette.setColor(QPalette::Disabled, QPalette::Base, baseInsensitive);
+	palette.setColor(QPalette::Disabled, QPalette::AlternateBase, altBaseDisabled);
+	palette.setColor(QPalette::Disabled, QPalette::WindowText, fgInsensitive);
+	palette.setColor(QPalette::Disabled, QPalette::Text, fgInsensitive);
+	palette.setColor(QPalette::Disabled, QPalette::ButtonText, fgInsensitive);
+	palette.setColor(QPalette::Disabled, QPalette::Dark, darkDisabled);
+	palette.setColor(QPalette::Disabled, QPalette::Shadow, shadowDisabled);
+	palette.setColor(QPalette::Disabled, QPalette::PlaceholderText, placeholderDisabled);
+
+	return palette;
 }
 
 BluecurveStyle::BluecurveColorData *

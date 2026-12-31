@@ -17,6 +17,8 @@ public:
 	using QCommonStyle::unpolish;
 	void polish(QWidget *widget) override;
 	void unpolish(QWidget *widget) override;
+
+	QPalette standardPalette() const override;
 	
 	QPixmap generatedIconPixmap(QIcon::Mode iconMode,
 								const QPixmap &pixmap, const QStyleOption *opt) const override;
