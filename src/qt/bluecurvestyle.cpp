@@ -814,7 +814,10 @@ BluecurveStyle::drawPrimitive(PrimitiveElement pe, const QStyleOption *opt,
 	case PE_PanelButtonTool:
 	case PE_IndicatorButtonDropDown: {		
 		const QStyleOptionButton *button = qstyleoption_cast<const QStyleOptionButton *>(opt);
-		const bool enabled = opt->state & State_Enabled;		
+		const bool enabled = opt->state & State_Enabled;
+		const bool isDefault = button && (button->features & QStyleOptionButton::DefaultButton);
+		const bool flat = (button && (button->features & QStyleOptionButton::Flat))
+			|| (!(opt->state & (State_Raised | State_Sunken)) && !isDefault);
 		const QBrush *fill = &opt->palette.button(); // default to the standard button fill
 
 		if (enabled && (opt->state & State_Sunken))
@@ -823,7 +826,7 @@ BluecurveStyle::drawPrimitive(PrimitiveElement pe, const QStyleOption *opt,
 			fill = &opt->palette.midlight();
 		else if (opt->state & State_On)
 			fill = enabled ? &opt->palette.mid() : &opt->palette.button();
-		else if ((button && (button->features & QStyleOptionButton::Flat)) || (opt->state & State_AutoRaise))
+		else if (flat)
 			// flat buttons should never be filled in
 			fill = nullptr;
 
@@ -831,7 +834,7 @@ BluecurveStyle::drawPrimitive(PrimitiveElement pe, const QStyleOption *opt,
 			drawLightBevel(p, opt->rect, opt->palette, opt->state & (State_On | State_Sunken),
 						   proxy()->pixelMetric(PM_DefaultFrameWidth, opt, widget), fill, true, true);
 
-		if (fill && button && (button->features & QStyleOptionButton::DefaultButton))
+		if (fill && isDefault)
 			// For default buttons, we draw a black border instead of the standard light bevel border
 			proxy()->drawPrimitive(PE_FrameDefaultButton, opt, p, widget);
 		break;
