@@ -537,7 +537,6 @@ BluecurveStyle::unpolish(QWidget *widget)
 QPalette
 BluecurveStyle::standardPalette() const
 {
-	// Colors taken directly from src/themes/Bluecurve/gtkrc
 	const QColor bgNormal(0xe6, 0xe6, 0xe6);        // bg[NORMAL]
 	const QColor bgPrelight(0xf5, 0xf5, 0xf5);      // bg[PRELIGHT]
 	const QColor bgActive(0xcc, 0xcc, 0xcc);        // bg[ACTIVE]
