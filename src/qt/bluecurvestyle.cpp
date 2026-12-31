@@ -1257,6 +1257,30 @@ BluecurveStyle::drawPrimitive(PrimitiveElement pe, const QStyleOption *opt,
 		break;
 	}
 
+	case PE_PanelToolBar: {
+		if (opt->rect.isEmpty())
+			break;
+		
+		p->fillRect(opt->rect, opt->palette.window());
+		p->save();
+		const QRect r = scalePainter(p, opt->rect);
+		
+		if (opt->state & State_Horizontal) {
+			p->setPen(cdata->bgShades[0]);
+			p->drawLine(r.left(), r.top(), r.right(), r.top());
+			p->setPen(cdata->bgShades[3]);
+			p->drawLine(r.left(), r.bottom(), r.right(), r.bottom());
+		} else {
+			p->setPen(cdata->bgShades[0]);
+			p->drawLine(r.left(), r.top(), r.left(), r.bottom());
+			p->setPen(cdata->bgShades[3]);
+			p->drawLine(r.right(), r.top(), r.right(), r.bottom());
+		}
+
+		p->restore();		
+		break;
+	}
+
 	// ARROWS
 	// -------------------------------------------------------------------
 	case PE_IndicatorArrowUp:
@@ -1395,26 +1419,7 @@ BluecurveStyle::drawControl(ControlElement control, const QStyleOption *opt,
 	// TOOLBAR
 	// -------------------------------------------------------------------	
 	case CE_ToolBar: {
-		if (opt->rect.isEmpty())
-			break;
-		
-		p->fillRect(opt->rect, opt->palette.window());
-		p->save();
-		const QRect r = scalePainter(p, opt->rect);
-		
-		if (opt->state & State_Horizontal) {
-			p->setPen(cdata->bgShades[0]);
-			p->drawLine(r.left(), r.top(), r.right(), r.top());
-			p->setPen(cdata->bgShades[3]);
-			p->drawLine(r.left(), r.bottom(), r.right(), r.bottom());
-		} else {
-			p->setPen(cdata->bgShades[0]);
-			p->drawLine(r.left(), r.top(), r.left(), r.bottom());
-			p->setPen(cdata->bgShades[3]);
-			p->drawLine(r.right(), r.top(), r.right(), r.bottom());
-		}
-
-		p->restore();		
+		proxy()->drawPrimitive(PE_PanelToolBar, opt, p, widget);
 		break;
 	}
 
