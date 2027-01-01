@@ -1,10 +1,20 @@
 #pragma once
 
 #include <QCommonStyle>
+#include <QStylePlugin>
 #include <QCache>
 #include <QPainter>
 #include <QPair>
 #include <QSharedPointer>
+
+class BluecurveStylePlugin : public QStylePlugin
+{
+	Q_OBJECT
+	Q_PLUGIN_METADATA(IID "org.qt-project.Qt.QStyleFactoryInterface" FILE "bluecurve.json")
+
+public:
+	QStyle *create(const QString &key) override;
+};
 
 class BluecurveStyle : public QCommonStyle
 {

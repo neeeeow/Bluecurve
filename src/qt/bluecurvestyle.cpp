@@ -64,6 +64,15 @@
 // Combobox arrow size
 #define COMBO_MIN_ARROW_SIZE 15
 
+QStyle *BluecurveStylePlugin::create(const QString &key)
+{
+	if (key.compare(QStringLiteral("Bluecurve"), Qt::CaseInsensitive) == 0) {
+		return new BluecurveStyle();
+	}
+
+	return nullptr;
+}
+
 static qreal
 getDpr(const QPainter *p)
 {

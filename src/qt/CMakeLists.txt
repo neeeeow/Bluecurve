@@ -3,7 +3,6 @@ function(bluecurve_add_qt_style QT_VER PLUGINS_DIR)
 
   add_library(${TARGET_NAME} MODULE
     bluecurvestyle.cpp
-    bluecurvestyleplugin.cpp
   )
 
   set_target_properties(${TARGET_NAME} PROPERTIES
