@@ -1245,6 +1245,8 @@ BluecurveStyle::drawPrimitive(PrimitiveElement pe, const QStyleOption *opt,
 	case PE_PanelMenu: {
 		// Do *only* the fill here, the menu frame is handled by
 		// PE_FrameMenu
+		if (opt->rect.isEmpty())
+			break;
 		p->fillRect(opt->rect, opt->palette.button());
 		break;
 	}
@@ -2408,6 +2410,8 @@ BluecurveStyle::drawControl(ControlElement control, const QStyleOption *opt,
 	}
 
 	case CE_MenuEmptyArea: {
+		if (opt->rect.isEmpty())
+			break;
 		p->fillRect(opt->rect, opt->palette.button());
 		break;
 	}
