@@ -903,6 +903,9 @@ BluecurveStyle::drawPrimitive(PrimitiveElement pe, const QStyleOption *opt,
 	// CHECK/RADIO INDICATORS
 	// -------------------------------------------------------------------
 	case PE_IndicatorMenuCheckMark: {
+		if (opt->rect.isEmpty())
+			break;
+		
 		p->save();
 		const QRect r = scalePainter(p, opt->rect);
 		const QPoint qp = QPoint(r.center().x() - RADIO_SIZE/2, 
@@ -917,6 +920,9 @@ BluecurveStyle::drawPrimitive(PrimitiveElement pe, const QStyleOption *opt,
 	}
 
 	case PE_IndicatorCheckBox: {
+		if (opt->rect.isEmpty())
+			break;
+		
 		p->save();
 		const QRect r = scalePainter(p, opt->rect);
 		
@@ -939,6 +945,9 @@ BluecurveStyle::drawPrimitive(PrimitiveElement pe, const QStyleOption *opt,
 	}
 
 	case PE_IndicatorRadioButton: {
+		if (opt->rect.isEmpty())
+			break;
+		
 		p->save();
 		const QRect r = scalePainter(p, opt->rect);
 
