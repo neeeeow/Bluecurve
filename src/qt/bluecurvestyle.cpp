@@ -817,6 +817,7 @@ BluecurveStyle::drawPrimitive(PrimitiveElement pe, const QStyleOption *opt,
 		const bool enabled = opt->state & State_Enabled;
 		const bool isDefault = button && (button->features & QStyleOptionButton::DefaultButton);
 		const bool flat = (button && (button->features & QStyleOptionButton::Flat))
+			|| (opt->state & State_AutoRaise)
 			|| (!(opt->state & (State_Raised | State_Sunken)) && !isDefault);
 		const QBrush *fill = &opt->palette.button(); // default to the standard button fill
 
@@ -834,7 +835,7 @@ BluecurveStyle::drawPrimitive(PrimitiveElement pe, const QStyleOption *opt,
 			drawLightBevel(p, opt->rect, opt->palette, opt->state & (State_On | State_Sunken),
 						   proxy()->pixelMetric(PM_DefaultFrameWidth, opt, widget), fill, true, true);
 
-		if (fill && isDefault)
+		if (fill && enabled && isDefault)
 			// For default buttons, we draw a black border instead of the standard light bevel border
 			proxy()->drawPrimitive(PE_FrameDefaultButton, opt, p, widget);
 		break;
@@ -2806,6 +2807,8 @@ BluecurveStyle::drawComplexControl(ComplexControl control, const QStyleOptionCom
 				button.rect = arrow;
 				if (!(combobox->activeSubControls & SC_ComboBoxArrow))
 					button.state &= ~(State_Sunken | State_On | State_MouseOver);
+				if (!(button.state & State_Sunken))
+					button.state |= State_Raised;
 				proxy()->drawPrimitive(PE_PanelButtonBevel, &button, p, widget);
 
 				// Now draw the indicator arrow itself!
@@ -2827,6 +2830,8 @@ BluecurveStyle::drawComplexControl(ComplexControl control, const QStyleOptionCom
 			if (combobox->frame && (combobox->subControls & SC_ComboBoxFrame) && frame.isValid()) {
 				QStyleOptionButton button;
 				button.QStyleOption::operator=(*combobox);
+				if (!(button.state & State_Sunken))
+					button.state |= State_Raised;
 				button.rect = frame;
 				proxy()->drawPrimitive(PE_PanelButtonBevel, &button, p, widget);
 			}
