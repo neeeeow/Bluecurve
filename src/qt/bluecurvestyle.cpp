@@ -859,8 +859,9 @@ BluecurveStyle::drawPrimitive(PrimitiveElement pe, const QStyleOption *opt,
 	}
 		
 	case PE_FrameDefaultButton: {
-		if (opt->rect.isEmpty())
-			break;		
+		if (const QStyleOptionButton *btn = qstyleoption_cast<const QStyleOptionButton *>(opt);
+			(btn && (btn->features & QStyleOptionButton::Flat)) || opt->rect.isEmpty())
+			break;
 		p->save();
 		const QRect r = scalePainter(p, opt->rect);
 		p->setPen(Qt::black);
