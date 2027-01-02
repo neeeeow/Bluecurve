@@ -1947,6 +1947,51 @@ BluecurveStyle::drawControl(ControlElement control, const QStyleOption *opt,
 		break;
 	}
 
+	// COMBOBOX LABEL
+	// -------------------------------------------------------------------
+	case CE_ComboBoxLabel: {
+		const QStyleOptionComboBox *cb = qstyleoption_cast<const QStyleOptionComboBox *>(opt);
+		if (!cb || cb->rect.isEmpty())
+			break;
+
+		QRect editRect = proxy()->subControlRect(CC_ComboBox, cb, SC_ComboBoxEditField, widget);
+		p->save();
+		p->setClipRect(editRect);
+		if (!cb->currentIcon.isNull()) {
+			const QIcon::Mode mode = (cb->state & State_Enabled)
+				? ((!cb->editable && (cb->state & State_MouseOver) && !(cb->state & State_Sunken)) ? QIcon::Active : QIcon::Normal)
+				: QIcon::Disabled;
+			const QPixmap pixmap = iconPixmap(cb->currentIcon, cb->iconSize,
+											  mode, QIcon::Off, cb, p, widget);
+			QRect iconRect(editRect);
+			iconRect.setWidth(cb->iconSize.width() + 4);
+			iconRect = alignedRect(cb->direction,
+								   Qt::AlignLeft | Qt::AlignVCenter,
+								   iconRect.size(), editRect);
+			if (cb->editable)
+				p->fillRect(iconRect, opt->palette.brush(QPalette::Base));
+			proxy()->drawItemPixmap(p, iconRect, Qt::AlignCenter, pixmap);
+
+			if (cb->direction == Qt::RightToLeft)
+				editRect.translate(-4 - cb->iconSize.width(), 0);
+			else
+				editRect.translate(cb->iconSize.width() + 4, 0);
+		}
+		if (!cb->currentText.isEmpty() && !cb->editable) {
+			// keep in sync with QLineEditPrivate::horizontalMargin = 2
+#if QT_VERSION >= QT_VERSION_CHECK(6, 7, 0)
+			const Qt::Alignment alignment = visualAlignment(cb->direction, cb->textAlignment);
+#else
+			const Qt::Alignment alignment = visualAlignment(cb->direction, Qt::AlignLeft | Qt::AlignVCenter);
+#endif
+			proxy()->drawItemText(p, editRect.adjusted(2, 0, -2, 0),
+								  alignment,
+								  cb->palette, cb->state & State_Enabled, cb->currentText);
+		}
+		p->restore();		
+		break;
+	}
+
 	// TABBAR TABS
 	// -------------------------------------------------------------------
 	case CE_TabBarTabShape: {
